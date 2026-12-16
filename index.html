@@ -454,7 +454,14 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-purple-800 mb-1">模型名稱（可自訂）</label>
-              <input id="parentAiModelInput" type="text" placeholder="例如：google/gemini-2.5-flash 或 deepseek-chat" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
+              <input id="parentAiModelInput" list="aiModelPresets" type="text" placeholder="例如：google/gemini-3-flash-preview 或 deepseek-chat" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
+              <datalist id="aiModelPresets">
+                <option value="google/gemini-3-flash-preview">OpenRouter · Gemini 3 Flash</option>
+                <option value="openai/gpt-4o-mini">OpenRouter · GPT-4o Mini</option>
+                <option value="deepseek/deepseek-chat">OpenRouter · DeepSeek Chat</option>
+                <option value="qwen/qwen-2.5-72b-instruct">OpenRouter · Qwen 2.5</option>
+                <option value="deepseek-chat">DeepSeek 官方 · deepseek-chat</option>
+              </datalist>
             </div>
           </div>
           <div id="customEndpointWrapper" class="hidden">
@@ -538,7 +545,7 @@
     const BUILT_IN_AI_CONFIG = {
       provider: 'openrouter',
       apiKey: '',
-      model: 'google/gemini-2.5-flash',
+      model: 'google/gemini-3-flash-preview',
       customEndpoint: ''
     };
     const SHARED_POOL_ROOT = 'hk_kids_shared_pool';
@@ -790,12 +797,16 @@
       // Strip all whitespace/newlines that often get copied with mobile/desktop keys
       const apiKey = (p.geminiApiKey || BUILT_IN_AI_CONFIG.apiKey || '').replace(/\s+/g, '').trim();
       const defaultModels = {
-        openrouter: 'google/gemini-2.5-flash',
+        openrouter: 'google/gemini-3-flash-preview',
         deepseek: 'deepseek-chat',
         custom: 'gpt-4o-mini',
         gemini: 'gemini-3-flash-preview'
       };
-      const model = (p.aiModel || BUILT_IN_AI_CONFIG.model || defaultModels[provider]).trim();
+      let rawModel = (p.aiModel || BUILT_IN_AI_CONFIG.model || defaultModels[provider]).trim();
+      if (rawModel === 'google/gemini-2.5-flash') {
+        rawModel = 'google/gemini-3-flash-preview';
+      }
+      const model = rawModel;
       const customEndpoint = (p.aiEndpoint || BUILT_IN_AI_CONFIG.customEndpoint || '').trim();
       return { provider, apiKey, model, customEndpoint };
     }
@@ -2396,7 +2407,10 @@
       const keyInput = document.getElementById('parentGeminiKeyInput');
 
       if (providerSel) providerSel.value = appState.parent.aiProvider || 'openrouter';
-      if (modelInput) modelInput.value = appState.parent.aiModel || 'google/gemini-2.5-flash';
+      const savedModel = (appState.parent.aiModel === 'google/gemini-2.5-flash' || !appState.parent.aiModel)
+        ? 'google/gemini-3-flash-preview'
+        : appState.parent.aiModel;
+      if (modelInput) modelInput.value = savedModel;
       if (endpointInput) endpointInput.value = appState.parent.aiEndpoint || '';
       if (keyInput) keyInput.value = appState.parent.geminiApiKey || '';
       handleAiProviderChange(false);
@@ -2418,7 +2432,7 @@
       }
       if (resetModel && modelInput) {
         const defaults = {
-          openrouter: 'google/gemini-2.5-flash',
+          openrouter: 'google/gemini-3-flash-preview',
           deepseek: 'deepseek-chat',
           custom: 'gpt-4o-mini',
           gemini: 'gemini-3-flash-preview'
