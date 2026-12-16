@@ -436,6 +436,34 @@
           </div>
         </div>
 
+        <!-- Optional Gemini AI Key for GitHub Hosting -->
+        <div class="bg-purple-50/80 border border-purple-200 rounded-2xl p-4 space-y-2.5">
+          <h4 class="font-black text-purple-900 text-sm">🤖 香港免 VPN · AI 即時出題設定</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            由於 Google Gemini 官網喺香港有地區限制，你可以選擇以下 <strong>香港免 VPN 直連</strong> 嘅 AI 服務（若留空則自動使用內建無限動態題庫）：
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-purple-800 mb-1">AI 服務供應商</label>
+              <select id="parentAiProviderSelect" onchange="handleAiProviderChange()" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="openrouter">OpenRouter（香港免 VPN · 支援多模型）</option>
+                <option value="deepseek">DeepSeek（香港免 VPN · 中文/數學極強）</option>
+                <option value="custom">自訂 OpenAI 相容網址 / Cloudflare 代理</option>
+                <option value="gemini">Google Gemini（需 VPN 或代理）</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-purple-800 mb-1">模型名稱（可自訂）</label>
+              <input id="parentAiModelInput" type="text" placeholder="例如：google/gemini-2.5-flash 或 deepseek-chat" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
+            </div>
+          </div>
+          <div id="customEndpointWrapper" class="hidden">
+            <label class="block text-[11px] font-bold text-purple-800 mb-1">API Endpoint 網址</label>
+            <input id="parentAiEndpointInput" type="text" placeholder="https://your-worker.workers.dev/v1/chat/completions" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
+          </div>
+          <input id="parentGeminiKeyInput" type="password" placeholder="貼上 API Key（sk-or-... / sk-... / AIzaSy...）" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
+        </div>
+
         <!-- Custom Vouchers -->
         <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
@@ -495,6 +523,13 @@
     // =========================================================================
     // ▼▼▼ 把你的 Firebase Realtime Database 網址貼在下方引號內（部署到 GitHub 後全體訪客自動連線） ▼▼▼
     const BUILT_IN_FIREBASE_URL = 'https://aidan-learning-app-default-rtdb.asia-southeast1.firebasedatabase.app/';
+    // ▼▼▼ 香港免 VPN 預設 AI 設定（支援 openrouter / deepseek / custom / gemini，可於家長設定修改） ▼▼▼
+    const BUILT_IN_AI_CONFIG = {
+      provider: 'openrouter',
+      apiKey: '',
+      model: 'google/gemini-2.5-flash',
+      customEndpoint: ''
+    };
     const SHARED_POOL_ROOT = 'hk_kids_shared_pool';
     const QUESTIONS_PER_ROUND = 20;
 
@@ -725,13 +760,32 @@
           pin: DEFAULT_PIN,
           dailyLimitMinutes: 0,
           usedSecondsToday: 0,
-          lastDateKey: getTodayDateKey()
+          lastDateKey: getTodayDateKey(),
+          aiProvider: BUILT_IN_AI_CONFIG.provider,
+          aiModel: BUILT_IN_AI_CONFIG.model,
+          aiEndpoint: BUILT_IN_AI_CONFIG.customEndpoint,
+          geminiApiKey: ''
         },
         cloud: {
           lastSyncAt: null,
           lastSyncStatus: ''
         }
       };
+    }
+
+    function getActiveAiConfig() {
+      const p = appState.parent || {};
+      const provider = p.aiProvider || BUILT_IN_AI_CONFIG.provider || 'openrouter';
+      const apiKey = (p.geminiApiKey || BUILT_IN_AI_CONFIG.apiKey || '').trim();
+      const defaultModels = {
+        openrouter: 'google/gemini-2.5-flash',
+        deepseek: 'deepseek-chat',
+        custom: 'gpt-4o-mini',
+        gemini: 'gemini-3-flash-preview'
+      };
+      const model = (p.aiModel || BUILT_IN_AI_CONFIG.model || defaultModels[provider]).trim();
+      const customEndpoint = (p.aiEndpoint || BUILT_IN_AI_CONFIG.customEndpoint || '').trim();
+      return { provider, apiKey, model, customEndpoint };
     }
 
     function getTodayDateKey() {
@@ -1085,27 +1139,51 @@
       }
 
       if (actualSub === 'chinese') {
+        const measurePairs = [
+          { m: '一盞', item: '精緻的檯燈', wrong: ['奔跑的小狗', '高大的建築物', '藍藍的天空'] },
+          { m: '一座', item: '宏偉的大橋', wrong: ['可愛的小貓', '美味的蛋撻', '整齊的書本'] },
+          { m: '一艘', item: '百年天星小輪', wrong: ['高大的榕樹', '雪白的雲朵', '圓圓的月亮'] },
+          { m: '一幅', item: '美麗的山水畫', wrong: ['熱騰騰的點心', '快速的列車', '清澈的河水'] },
+          { m: '一陣', item: '清涼的海風', wrong: ['堅硬的石頭', '整齊的校服', '厚厚的字典'] }
+        ];
+        const mPick = measurePairs[randInt(0, measurePairs.length - 1)];
+        const idiomPairs = [
+          { idiom: '守株待兔', meaning: '不肯主動努力，只幻想憑運氣成功的人', wrong: ['非常勤勞耕種的農夫', '喜歡飼養小動物的小朋友', '做事非常小心謹慎的人'] },
+          { idiom: '畫蛇添足', meaning: '做了多餘而無益的事，反而弄巧成拙', wrong: ['畫畫技巧非常高超', '做事非常有條理', '幫助別人完成工作'] },
+          { idiom: '井底之蛙', meaning: '見識狹窄、目光短淺的人', wrong: ['擅長游泳的運動員', '喜歡研究自然科學的人', '住在鄉村的農民'] },
+          { idiom: '亡羊補牢', meaning: '出了差錯後及時設法補救，防止繼續受損失', wrong: ['忘記關門導致小動物走失', '每天準時到學校上課', '遇到困難立刻放棄'] },
+          { idiom: '對牛彈琴', meaning: '對不懂道理的人講深奧的道理，白費唇舌', wrong: ['在牧場舉行音樂會', '非常有耐心地教導同學', '演奏動聽的古典音樂'] }
+        ];
+        const iPick = idiomPairs[randInt(0, idiomPairs.length - 1)];
+        const typoPairs = [
+          { correct: '愛護環境', wrong: ['愛護環鏡', '愛護還境', '愛護環竟'] },
+          { correct: '再接再厲', wrong: ['再接再勵', '在接再厲', '再接再歷'] },
+          { correct: '迫不及待', wrong: ['迫不急待', '迫不及代', '拍不及待'] },
+          { correct: '興高采烈', wrong: ['興高彩烈', '興高采列', '星高采烈'] },
+          { correct: '專心致志', wrong: ['專心至志', '專心致智', '專心置志'] }
+        ];
+        const tPick = typoPairs[randInt(0, typoPairs.length - 1)];
         const templates = [
           {
             topic: '量詞配搭',
-            prompt: `「桌子上放着${['一盞', '一本', '一支', '一塊'][randInt(0, 3)]}（  ）。」括號內最適合填入哪一項？`,
-            options: ['精緻的檯燈', '奔跑的小狗', '高大的建築物', '藍藍的天空'],
+            prompt: `「前面出現了${mPick.m}（  ）。」括號內最適合填入哪一項？`,
+            options: [mPick.item, ...mPick.wrong],
             answer: 0,
-            explanation: '檯燈、書本、鉛筆等物品可以放在桌子上，配合恰當的量詞使用。'
+            explanation: `「${mPick.m}」最適合用來配搭「${mPick.item}」。`
           },
           {
             topic: '錯別字辨識',
-            prompt: '下列哪一個詞語的寫法完全正確？',
-            options: ['愛護環境', '愛護環鏡', '愛護還境', '愛護環竟'],
+            prompt: `下列哪一個詞語的寫法完全正確？（組合 #${randInt(10, 99)}）`,
+            options: [tPick.correct, ...tPick.wrong],
             answer: 0,
-            explanation: '「環境」的「境」是土字旁，指周圍的地方與情況。'
+            explanation: `正確寫法是「${tPick.correct}」，要注意字形部首的分別。`
           },
           {
             topic: '成語意思',
-            prompt: '「守株待兔」這個成語用來比喻哪一種人？',
-            options: ['不肯主動努力，只幻想憑運氣成功的人', '非常勤勞耕種的農夫', '喜歡飼養小動物的小朋友', '做事非常小心謹慎的人'],
+            prompt: `「${iPick.idiom}」這個成語用來比喻哪一種情況？`,
+            options: [iPick.meaning, ...iPick.wrong],
             answer: 0,
-            explanation: '「守株待兔」比喻死守狹隘經驗，不知變通，或妄想不勞而獲。'
+            explanation: `「${iPick.idiom}」的意思是：${iPick.meaning}。`
           }
         ];
         const pick = templates[randInt(0, templates.length - 1)];
@@ -1144,18 +1222,79 @@
           options: ['大嶼山', '南丫島', '長洲', '坪洲'],
           answer: 0,
           explanation: '香港國際機場位於大嶼山北部的赤鱲角。'
+        },
+        {
+          topic: '香港分區認識',
+          prompt: '以下哪一個地方位於「香港島」？',
+          options: ['中環', '尖沙咀', '荃灣', '大埔'],
+          answer: 0,
+          explanation: '中環位於香港島中西區；尖沙咀在九龍；荃灣及大埔在新界。'
+        },
+        {
+          topic: '香港分區認識',
+          prompt: '以下哪一個地區位於「九龍半島」？',
+          options: ['觀塘', '元朗', '柴灣', '東涌'],
+          answer: 0,
+          explanation: '觀塘位於九龍東；元朗和東涌在新界/離島；柴灣在香港島。'
+        },
+        {
+          topic: '科學與自然',
+          prompt: '植物進行光合作用製造養分時，最需要哪一種自然條件？',
+          options: ['陽光', '月光', '雪花', '閃電'],
+          answer: 0,
+          explanation: '綠色植物需要陽光、水和二氧化碳進行光合作用。'
+        },
+        {
+          topic: '日常生活安全',
+          prompt: '在扶手電梯上行走或站立時，應該怎樣做才安全？',
+          options: ['緊握扶手，站穩不奔跑', '在電梯上追逐玩耍', '把鞋子伸進梯級邊緣縫隙', '逆方向跑上電梯'],
+          answer: 0,
+          explanation: '乘搭扶手電梯時應緊握扶手及站穩，切勿奔跑嬉戲。'
+        },
+        {
+          topic: '天氣與季節',
+          prompt: '香港夏天炎熱多雨，天文台發出「黑色暴雨警告信號」時代表甚麼？',
+          options: ['香港廣泛地區已錄得或預料每小時雨量超過 70 毫米', '天氣非常乾燥寒冷', '有強烈地震發生', '適合到郊外行山露營'],
+          answer: 0,
+          explanation: '黑色暴雨警告表示香港廣泛地區每小時雨量已超過或預料超過 70 毫米，應留在安全室內。'
+        },
+        {
+          topic: '公民與公德心',
+          prompt: '乘搭港鐵或巴士時，遇到有需要的長者或孕婦，我們應該怎樣做？',
+          options: ['主動讓座給有需要的人', '假裝睡覺不理會', '大聲喧嘩', '把書包放在空位上佔座'],
+          answer: 0,
+          explanation: '主動讓座給長者、孕婦及有需要人士是有公德心的表現。'
         }
       ];
-      const pick = gsItems[randInt(0, gsItems.length - 1)];
-      const shuffled = shuffleOptionsWithAnswer(pick.options, pick.answer);
+      // Add dynamic combinatoric HK General Studies questions so GS never runs out
+      const districtPairs = [
+        { place: '香港太空館', area: '九龍尖沙咀', wrong: ['香港島柴灣', '新界屯門', '大嶼山梅窩'] },
+        { place: '香港濕地公園', area: '新界天水圍', wrong: ['香港島中環', '九龍紅磡', '香港島北角'] },
+        { place: '海洋公園', area: '香港島南區', wrong: ['九龍旺角', '新界沙田', '新界上水'] },
+        { place: '香港科學館', area: '九龍尖沙咀東', wrong: ['新界粉嶺', '香港島堅尼地城', '離島長洲'] },
+        { place: '昂坪 360 纜車', area: '大嶼山', wrong: ['九龍深水埗', '香港島銅鑼灣', '新界西貢'] },
+        { place: '香港文化中心', area: '九龍尖沙咀', wrong: ['新界大埔', '香港島太古城', '新界葵涌'] }
+      ];
+      const dPick = districtPairs[randInt(0, districtPairs.length - 1)];
+      const dynamicGs = {
+        topic: '香港地標與分區',
+        prompt: `「${dPick.place}」位於香港哪一區？`,
+        options: [dPick.area, ...dPick.wrong],
+        answer: 0,
+        explanation: `${dPick.place}位於${dPick.area}，是香港著名的公共設施與地標。`
+      };
+
+      const useDynamic = Math.random() > 0.45;
+      const chosen = useDynamic ? dynamicGs : gsItems[randInt(0, gsItems.length - 1)];
+      const shuffled = shuffleOptionsWithAnswer(chosen.options, chosen.answer);
       return {
         subject: 'gs',
         grade: targetGrade,
-        topic: pick.topic,
-        prompt: pick.prompt,
+        topic: chosen.topic,
+        prompt: chosen.prompt,
         options: shuffled.options,
         answer: shuffled.answer,
-        explanation: pick.explanation,
+        explanation: chosen.explanation,
         isAI: false
       };
     }
@@ -1196,7 +1335,7 @@
 
       // Fill remaining slots with procedural questions so every single one of the 20 questions is unique
       let safety = 0;
-      while (results.length < count && safety < 120) {
+      while (results.length < count && safety < 200) {
         safety += 1;
         const q = createProceduralQuestion(subjectId, targetGrade);
         if (!blockedPrompts.has(q.prompt)) {
@@ -1205,7 +1344,92 @@
         }
       }
 
-      return results;
+      // If user has exhausted all static + procedural prompts in a subject, allow fresh shuffled reuse to guarantee full 20 questions
+      if (results.length < count) {
+        const seenInThisBatch = new Set(results.map((r) => r.prompt));
+        let recyclePool = [];
+        poolSubjects.forEach((sub) => {
+          (QUESTION_BANK[sub] || []).forEach((q) => {
+            recyclePool.push({ ...q, subject: sub, isAI: false });
+          });
+        });
+        recyclePool.sort(() => Math.random() - 0.5);
+        for (const item of recyclePool) {
+          if (results.length >= count) break;
+          if (!seenInThisBatch.has(item.prompt)) {
+            const shuffled = shuffleOptionsWithAnswer(item.options, item.answer);
+            seenInThisBatch.add(item.prompt);
+            results.push({
+              ...item,
+              options: shuffled.options,
+              answer: shuffled.answer
+            });
+          }
+        }
+        while (results.length < count) {
+          results.push(createProceduralQuestion(subjectId, targetGrade));
+        }
+      }
+
+      return results.slice(0, count);
+    }
+
+    // Universal AI text/JSON caller supporting Hong Kong VPN-free OpenRouter / DeepSeek / Custom Proxy + Gemini
+    async function callConfiguredAI(systemPrompt, userQuery, expectJson = true) {
+      const cfg = getActiveAiConfig();
+      if (!cfg.apiKey && cfg.provider !== 'gemini') {
+        throw new Error('No API key configured');
+      }
+
+      if (cfg.provider === 'gemini') {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model || 'gemini-3-flash-preview')}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+        const payload = {
+          contents: [{ parts: [{ text: userQuery }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            temperature: 1.0,
+            ...(expectJson ? { responseMimeType: 'application/json' } : {})
+          }
+        };
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
+        const data = await response.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      // OpenAI-compatible providers that work directly in Hong Kong without VPN (OpenRouter, DeepSeek, Custom Proxy)
+      const endpointMap = {
+        openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+        deepseek: 'https://api.deepseek.com/chat/completions',
+        custom: cfg.customEndpoint || 'https://openrouter.ai/api/v1/chat/completions'
+      };
+      const endpoint = endpointMap[cfg.provider] || endpointMap.openrouter;
+
+      const payload = {
+        model: cfg.model,
+        temperature: 0.9,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userQuery }
+        ],
+        ...(expectJson && cfg.provider !== 'openrouter' ? { response_format: { type: 'json_object' } } : {})
+      };
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(`AI HTTP ${response.status}`);
+      const data = await response.json();
+      return data?.choices?.[0]?.message?.content || '';
     }
 
     // Batch-generate 20 distinct AI questions in a single fast call, falling back seamlessly if offline
@@ -1226,7 +1450,7 @@
         'You are an expert Hong Kong primary school teacher creating 20 completely distinct, non-repeating multiple-choice questions aligned with the Hong Kong EDB syllabus.',
         'Every single question in the 20-question list MUST test a different concept, scenario, or number combination.',
         'Use Traditional Chinese for Chinese, Math, and General Studies. For English questions, write the prompt and 4 options in natural English and the explanation in Traditional Chinese.',
-        'Return ONLY a JSON object with a "questions" array of 20 items. Each item must have: "subject" ("chinese"|"english"|"math"|"gs"), "topic" (string), "prompt" (string), "options" (array of 4 distinct strings), "answer" (integer 0-3), "explanation" (string).'
+        'Return ONLY a raw JSON object (no markdown fences) with a "questions" array of 20 items. Each item must have: "subject" ("chinese"|"english"|"math"|"gs"), "topic" (string), "prompt" (string), "options" (array of 4 distinct strings), "answer" (integer 0-3), "explanation" (string).'
       ].join(' ');
 
       const userQuery = [
@@ -1239,50 +1463,11 @@
       ].filter(Boolean).join('\n');
 
       try {
-        const apiKey = '';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const payload = {
-          contents: [{ parts: [{ text: userQuery }] }],
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: {
-            temperature: 1.0,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                questions: {
-                  type: 'ARRAY',
-                  items: {
-                    type: 'OBJECT',
-                    properties: {
-                      subject: { type: 'STRING' },
-                      topic: { type: 'STRING' },
-                      prompt: { type: 'STRING' },
-                      options: { type: 'ARRAY', items: { type: 'STRING' } },
-                      answer: { type: 'INTEGER' },
-                      explanation: { type: 'STRING' }
-                    },
-                    propertyOrdering: ['subject', 'topic', 'prompt', 'options', 'answer', 'explanation']
-                  }
-                }
-              },
-              propertyOrdering: ['questions']
-            }
-          }
-        };
+        const rawText = await callConfiguredAI(systemPrompt, userQuery, true);
+        if (!rawText) throw new Error('Empty response');
 
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) throw new Error('API unavailable');
-        const data = await response.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) throw new Error('Empty response');
-
-        const parsed = JSON.parse(text);
+        const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = JSON.parse(cleanedJson);
         const rawList = Array.isArray(parsed.questions) ? parsed.questions : [];
         const validQuestions = [];
 
@@ -1370,7 +1555,12 @@
 
       quizQuestions = await generateQuestionBatch(subjectId, profile, QUESTIONS_PER_ROUND);
 
+      if (!quizQuestions || quizQuestions.length === 0) {
+        quizQuestions = buildNonRepeatingFallbackBatch(subjectId, effectiveInfo.grade, QUESTIONS_PER_ROUND, new Set());
+      }
+
       document.getElementById('questionLoadingState').classList.add('hidden');
+      document.getElementById('quizSummaryState').classList.add('hidden');
       document.getElementById('questionContentState').classList.remove('hidden');
       renderCurrentQuestion();
     }
@@ -1378,6 +1568,10 @@
     function renderCurrentQuestion() {
       questionAnswered = false;
       const q = quizQuestions[currentQuestionIndex];
+      if (!q) {
+        showQuizSummary();
+        return;
+      }
       const total = quizQuestions.length;
 
       document.getElementById('quizProgressLabel').textContent = `第 ${currentQuestionIndex + 1} / ${total} 題`;
@@ -1837,21 +2031,11 @@
       });
 
       try {
-        const apiKey = '';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{
-                text: `根據以下香港小學生學習數據，用親切、鼓勵及清晰的繁體中文寫出 3 點具體學習建議與下一步練習方向（約 120-180 字）：${summaryText}`
-              }]
-            }]
-          })
-        });
-        const data = await res.json();
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const reply = await callConfiguredAI(
+          '你是一位親切專業的香港小學教育顧問，請用繁體中文提供簡潔實用的學習建議。',
+          `根據以下香港小學生學習數據，用親切、鼓勵及清晰的繁體中文寫出 3 點具體學習建議與下一步練習方向（約 120-180 字）：${summaryText}`,
+          false
+        );
         content.textContent = reply || buildLocalStudyAdvice(profile, effectiveInfo);
       } catch (err) {
         content.textContent = buildLocalStudyAdvice(profile, effectiveInfo);
@@ -2164,12 +2348,41 @@
       document.getElementById('parentTimeLimitInput').value = appState.parent.dailyLimitMinutes || 0;
       document.getElementById('newParentPinInput').value = '';
 
+      const providerSel = document.getElementById('parentAiProviderSelect');
+      const modelInput = document.getElementById('parentAiModelInput');
+      const endpointInput = document.getElementById('parentAiEndpointInput');
+      const keyInput = document.getElementById('parentGeminiKeyInput');
+
+      if (providerSel) providerSel.value = appState.parent.aiProvider || 'openrouter';
+      if (modelInput) modelInput.value = appState.parent.aiModel || 'google/gemini-2.5-flash';
+      if (endpointInput) endpointInput.value = appState.parent.aiEndpoint || '';
+      if (keyInput) keyInput.value = appState.parent.geminiApiKey || '';
+      handleAiProviderChange(false);
+
       if (!Array.isArray(profile.vouchers) || profile.vouchers.length === 0) {
         profile.vouchers = JSON.parse(JSON.stringify(DEFAULT_VOUCHERS));
       }
 
       renderParentVouchersEditor();
       updateCloudBadgeUI();
+    }
+
+    function handleAiProviderChange(resetModel = true) {
+      const provider = document.getElementById('parentAiProviderSelect')?.value || 'openrouter';
+      const modelInput = document.getElementById('parentAiModelInput');
+      const customWrap = document.getElementById('customEndpointWrapper');
+      if (customWrap) {
+        customWrap.classList.toggle('hidden', provider !== 'custom');
+      }
+      if (resetModel && modelInput) {
+        const defaults = {
+          openrouter: 'google/gemini-2.5-flash',
+          deepseek: 'deepseek-chat',
+          custom: 'gpt-4o-mini',
+          gemini: 'gemini-3-flash-preview'
+        };
+        modelInput.value = defaults[provider] || '';
+      }
     }
 
     function renderParentVouchersEditor() {
@@ -2286,6 +2499,15 @@
 
       const newLimit = Math.max(0, Math.min(240, Number(document.getElementById('parentTimeLimitInput').value || 0)));
       appState.parent.dailyLimitMinutes = newLimit;
+
+      const providerSel = document.getElementById('parentAiProviderSelect');
+      const modelInput = document.getElementById('parentAiModelInput');
+      const endpointInput = document.getElementById('parentAiEndpointInput');
+      const keyInput = document.getElementById('parentGeminiKeyInput');
+      if (providerSel) appState.parent.aiProvider = providerSel.value;
+      if (modelInput) appState.parent.aiModel = modelInput.value.trim();
+      if (endpointInput) appState.parent.aiEndpoint = endpointInput.value.trim();
+      if (keyInput) appState.parent.geminiApiKey = keyInput.value.trim();
 
       const newPin = document.getElementById('newParentPinInput').value.trim();
       if (newPin && newPin.length >= 4) {
