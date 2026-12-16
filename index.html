@@ -543,11 +543,45 @@
     const BUILT_IN_FIREBASE_URL = 'https://aidan-learning-app-default-rtdb.asia-southeast1.firebasedatabase.app/';
     // ▼▼▼ 香港免 VPN 預設 AI 設定（支援 openrouter / deepseek / custom / gemini，可於家長設定修改） ▼▼▼
     const BUILT_IN_AI_CONFIG = {
-      provider: 'openrouter',
-      apiKey: '',
-      model: 'google/gemini-3-flash-preview',
-      customEndpoint: ''
-    };
+      import { OpenRouter } from "@openrouter/sdk";
+
+const openrouter = new OpenRouter({
+  apiKey: "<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>"
+});
+
+// Stream the response to get reasoning tokens in usage
+const stream = await openrouter.chat.send({
+  chatRequest: {
+    model: "google/gemma-4-31b-it:free",
+    messages: [
+      {
+        role: "user",
+        content: "How many r's are in the word 'strawberry'?"
+      }
+    ],
+    stream: true,
+    provider: {
+            "only": [
+              "google-ai-studio"
+            ],
+            "allow_fallbacks": false
+          }
+  }
+});
+
+let response = "";
+for await (const chunk of stream) {
+  const content = chunk.choices[0]?.delta?.content;
+  if (content) {
+    response += content;
+    process.stdout.write(content);
+  }
+
+  // Usage information comes in the final chunk
+  if (chunk.usage) {
+    console.log("\nReasoning tokens:", chunk.usage.completionTokensDetails?.reasoningTokens);
+  }
+};
     const SHARED_POOL_ROOT = 'hk_kids_shared_pool';
     const QUESTIONS_PER_ROUND = 20;
 
