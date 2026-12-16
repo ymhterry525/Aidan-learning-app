@@ -462,6 +462,12 @@
             <input id="parentAiEndpointInput" type="text" placeholder="https://your-worker.workers.dev/v1/chat/completions" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
           </div>
           <input id="parentGeminiKeyInput" type="password" placeholder="貼上 API Key（sk-or-... / sk-... / AIzaSy...）" class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" />
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" onclick="testAiConnection()" class="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm pop-btn">
+              🧪 測試 AI 出題連線
+            </button>
+            <span id="aiTestFeedback" class="text-xs font-bold text-slate-600"></span>
+          </div>
         </div>
 
         <!-- Custom Vouchers -->
@@ -526,7 +532,7 @@
     // ▼▼▼ 香港免 VPN 預設 AI 設定（支援 openrouter / deepseek / custom / gemini，可於家長設定修改） ▼▼▼
     const BUILT_IN_AI_CONFIG = {
       provider: 'openrouter',
-      apiKey: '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',
+      apiKey: '',
       model: 'google/gemini-2.5-flash',
       customEndpoint: ''
     };
@@ -1377,8 +1383,8 @@
     // Universal AI text/JSON caller supporting Hong Kong VPN-free OpenRouter / DeepSeek / Custom Proxy + Gemini
     async function callConfiguredAI(systemPrompt, userQuery, expectJson = true) {
       const cfg = getActiveAiConfig();
-      if (!cfg.apiKey && cfg.provider !== 'gemini') {
-        throw new Error('No API key configured');
+      if (!cfg.apiKey) {
+        throw new Error('尚未輸入 API Key');
       }
 
       if (cfg.provider === 'gemini') {
@@ -1387,56 +1393,73 @@
           contents: [{ parts: [{ text: userQuery }] }],
           systemInstruction: { parts: [{ text: systemPrompt }] },
           generationConfig: {
-            temperature: 1.0,
+            temperature: 0.95,
             ...(expectJson ? { responseMimeType: 'application/json' } : {})
           }
         };
-        const response = await fetch(url, {
+        const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-        const data = await response.json();
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errBody.slice(0, 80)}`);
+        }
+        const data = await res.json();
         return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       }
 
-      // OpenAI-compatible providers that work directly in Hong Kong without VPN (OpenRouter, DeepSeek, Custom Proxy)
-      const endpointMap = {
-        openrouter: 'https://openrouter.ai/api/v1/chat/completions',
-        deepseek: 'https://api.deepseek.com/chat/completions',
-        custom: cfg.customEndpoint || 'https://openrouter.ai/api/v1/chat/completions'
+      let endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+      if (cfg.provider === 'deepseek') {
+        endpoint = 'https://api.deepseek.com/chat/completions';
+      } else if (cfg.provider === 'custom') {
+        if (!cfg.customEndpoint) {
+          throw new Error('尚未填寫自訂 API Endpoint 網址');
+        }
+        endpoint = cfg.customEndpoint;
+      }
+
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`
       };
-      const endpoint = endpointMap[cfg.provider] || endpointMap.openrouter;
+      if (cfg.provider === 'openrouter') {
+        headers['HTTP-Referer'] = window.location.href;
+        headers['X-Title'] = 'HK Kids Learning App';
+      }
 
       const payload = {
         model: cfg.model,
-        temperature: 0.9,
+        temperature: 0.95,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userQuery }
         ],
-        ...(expectJson && cfg.provider !== 'openrouter' ? { response_format: { type: 'json_object' } } : {})
+        ...(expectJson && cfg.provider === 'deepseek' ? { response_format: { type: 'json_object' } } : {})
       };
 
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${cfg.apiKey}`
-        },
+        headers,
         body: JSON.stringify(payload)
       });
-      if (!response.ok) throw new Error(`AI HTTP ${response.status}`);
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => '');
+        throw new Error(`HTTP ${response.status} ${errBody.slice(0, 80)}`);
+      }
       const data = await response.json();
       return data?.choices?.[0]?.message?.content || '';
     }
+
+    let lastAiErrorReason = '';
 
     // Batch-generate 20 distinct AI questions in a single fast call, falling back seamlessly if offline
     async function generateQuestionBatch(subjectId, profile, count = QUESTIONS_PER_ROUND) {
       const effectiveInfo = getEffectiveGradeInfo(profile);
       const blockedPrompts = new Set(profile.seenPrompts || []);
       const sessionSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      lastAiErrorReason = '';
 
       const subjectDescMap = {
         chinese: 'Hong Kong Primary Chinese (中文科, Traditional Chinese: vocabulary, radicals, idioms, punctuation, reading comprehension)',
@@ -1450,24 +1473,30 @@
         'You are an expert Hong Kong primary school teacher creating 20 completely distinct, non-repeating multiple-choice questions aligned with the Hong Kong EDB syllabus.',
         'Every single question in the 20-question list MUST test a different concept, scenario, or number combination.',
         'Use Traditional Chinese for Chinese, Math, and General Studies. For English questions, write the prompt and 4 options in natural English and the explanation in Traditional Chinese.',
-        'Return ONLY a raw JSON object (no markdown fences) with a "questions" array of 20 items. Each item must have: "subject" ("chinese"|"english"|"math"|"gs"), "topic" (string), "prompt" (string), "options" (array of 4 distinct strings), "answer" (integer 0-3), "explanation" (string).'
+        'Return ONLY valid JSON (no markdown, no extra text) with a "questions" array of 20 items. Each item must have: "subject" ("chinese"|"english"|"math"|"gs"), "topic" (string), "prompt" (string), "options" (array of 4 distinct strings), "answer" (integer 0-3), "explanation" (string).'
       ].join(' ');
 
       const userQuery = [
         `Session ID: ${sessionSeed}. Generate ${count} unique multiple-choice questions for ${subjectDescMap[subjectId]}.`,
         `Target Hong Kong grade: ${effectiveInfo.grade} (${effectiveInfo.label}), learner age ${profile.age}, level Lv.${profile.level}.`,
-        effectiveInfo.exceedsAge ? 'The learner exceeds their age baseline; provide higher-grade challenging questions.' : '',
+        effectiveInfo.exceedsAge ? 'The learner exceeds their age baseline; provide higher-grade P6 / secondary-prep challenging questions.' : '',
         blockedPrompts.size > 0
-          ? `Do NOT repeat any of these previously asked prompts: ${Array.from(blockedPrompts).slice(-25).join(' | ')}`
+          ? `Do NOT repeat any of these previously asked prompts: ${Array.from(blockedPrompts).slice(-35).join(' | ')}`
           : ''
       ].filter(Boolean).join('\n');
 
       try {
         const rawText = await callConfiguredAI(systemPrompt, userQuery, true);
-        if (!rawText) throw new Error('Empty response');
+        if (!rawText) throw new Error('AI 回傳空白內容');
 
-        const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-        const parsed = JSON.parse(cleanedJson);
+        // Robustly extract outermost JSON object even if model wraps text around it
+        const firstBrace = rawText.indexOf('{');
+        const lastBrace = rawText.lastIndexOf('}');
+        const jsonCandidate = firstBrace !== -1 && lastBrace > firstBrace
+          ? rawText.slice(firstBrace, lastBrace + 1)
+          : rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+
+        const parsed = JSON.parse(jsonCandidate);
         const rawList = Array.isArray(parsed.questions) ? parsed.questions : [];
         const validQuestions = [];
 
@@ -1500,6 +1529,10 @@
           }
         }
 
+        if (validQuestions.length === 0) {
+          throw new Error('AI 回傳題目格式不符');
+        }
+
         if (validQuestions.length < count) {
           const extra = buildNonRepeatingFallbackBatch(
             subjectId,
@@ -1512,6 +1545,7 @@
 
         return validQuestions.slice(0, count);
       } catch (err) {
+        lastAiErrorReason = err.message || '連線失敗';
         return buildNonRepeatingFallbackBatch(subjectId, effectiveInfo.grade, count, blockedPrompts);
       }
     }
@@ -1586,7 +1620,9 @@
         badge.textContent = '✨ AI 即時出題';
       } else {
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-700';
-        badge.textContent = '📚 港課題庫';
+        badge.textContent = lastAiErrorReason
+          ? `📚 港課題庫（AI 未連線：${lastAiErrorReason.slice(0, 28)}）`
+          : '📚 港課題庫';
       }
 
       document.getElementById('feedbackBox').classList.add('hidden');
@@ -2382,6 +2418,37 @@
           gemini: 'gemini-3-flash-preview'
         };
         modelInput.value = defaults[provider] || '';
+      }
+    }
+
+    async function testAiConnection() {
+      const feedbackEl = document.getElementById('aiTestFeedback');
+      // Temporarily apply current inputs so user can test before closing modal
+      const providerSel = document.getElementById('parentAiProviderSelect');
+      const modelInput = document.getElementById('parentAiModelInput');
+      const endpointInput = document.getElementById('parentAiEndpointInput');
+      const keyInput = document.getElementById('parentGeminiKeyInput');
+      if (providerSel) appState.parent.aiProvider = providerSel.value;
+      if (modelInput) appState.parent.aiModel = modelInput.value.trim();
+      if (endpointInput) appState.parent.aiEndpoint = endpointInput.value.trim();
+      if (keyInput) appState.parent.geminiApiKey = keyInput.value.trim();
+      saveLocalState();
+
+      feedbackEl.className = 'text-xs font-bold text-purple-700';
+      feedbackEl.textContent = '⏳ 正在測試 AI 連線…';
+
+      try {
+        const reply = await callConfiguredAI(
+          'Reply ONLY with JSON: {"ok": true, "msg": "OK"}',
+          'Test connection',
+          true
+        );
+        if (!reply) throw new Error('空白回應');
+        feedbackEl.className = 'text-xs font-bold text-emerald-700';
+        feedbackEl.textContent = `✅ 連線成功！（${appState.parent.aiProvider} / ${appState.parent.aiModel}）`;
+      } catch (err) {
+        feedbackEl.className = 'text-xs font-bold text-rose-600';
+        feedbackEl.textContent = `❌ 失敗：${err.message}`;
       }
     }
 
