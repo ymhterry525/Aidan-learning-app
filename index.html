@@ -1871,6 +1871,9 @@
 
     function renderRewards() {
       const profile = getActiveProfile();
+      if (!Array.isArray(profile.vouchers) || profile.vouchers.length === 0) {
+        profile.vouchers = JSON.parse(JSON.stringify(DEFAULT_VOUCHERS));
+      }
       document.getElementById('rewardsStarBalance').textContent = profile.stars;
 
       const vGrid = document.getElementById('customVouchersGrid');
@@ -2171,16 +2174,19 @@
 
     function renderParentVouchersEditor() {
       const profile = getActiveProfile();
+      if (!Array.isArray(profile.vouchers) || profile.vouchers.length === 0) {
+        profile.vouchers = JSON.parse(JSON.stringify(DEFAULT_VOUCHERS));
+      }
       const vEditor = document.getElementById('parentVouchersEditor');
       vEditor.innerHTML = '';
 
-      (profile.vouchers || []).forEach((v, idx) => {
+      profile.vouchers.forEach((v, idx) => {
         const row = document.createElement('div');
         row.className = 'flex items-center gap-2 voucher-edit-row';
         row.innerHTML = `
-          <input type="text" data-v-title="${idx}" value="${escapeAttr(v.title)}" placeholder="獎勵內容（例如：睇卡通 20 分鐘）" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          <input type="text" data-v-title="${idx}" oninput="handleVoucherFieldInput(${idx}, 'title', this.value)" value="${escapeAttr(v.title)}" placeholder="獎勵內容（例如：睇卡通 20 分鐘）" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400" />
           <div class="flex items-center gap-1 shrink-0">
-            <input type="number" min="5" max="999" data-v-cost="${idx}" value="${v.cost}" class="w-20 px-2 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-bold text-center text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <input type="number" min="1" max="999" data-v-cost="${idx}" oninput="handleVoucherFieldInput(${idx}, 'cost', this.value)" value="${v.cost}" class="w-20 px-2 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-bold text-center text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
             <span class="text-xs font-bold text-amber-700">⭐</span>
           </div>
           <button type="button" onclick="removeParentVoucherRow(${idx})" title="刪除此獎勵" class="px-2.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold shrink-0">
@@ -2189,6 +2195,21 @@
         `;
         vEditor.appendChild(row);
       });
+    }
+
+    function handleVoucherFieldInput(index, field, rawValue) {
+      const profile = getActiveProfile();
+      if (!profile.vouchers[index]) return;
+      if (field === 'title') {
+        profile.vouchers[index].title = rawValue;
+      } else if (field === 'cost') {
+        const parsed = parseInt(rawValue, 10);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          profile.vouchers[index].cost = parsed;
+        }
+      }
+      saveLocalState();
+      renderRewards();
     }
 
     function syncDraftVouchersFromInputs() {
@@ -2201,7 +2222,7 @@
         updated.push({
           id: existing.id,
           title: (titleInput?.value || '').trim() || '自選小獎勵',
-          cost: Math.max(5, Number(costInput?.value || 50))
+          cost: Math.max(1, Number(costInput?.value || 50))
         });
       });
       profile.vouchers = updated;
@@ -2215,7 +2236,9 @@
         title: '自選親子活動一次',
         cost: 60
       });
+      saveLocalState();
       renderParentVouchersEditor();
+      renderRewards();
     }
 
     function removeParentVoucherRow(index) {
@@ -2226,27 +2249,31 @@
         return;
       }
       profile.vouchers.splice(index, 1);
+      saveLocalState();
       renderParentVouchersEditor();
+      renderRewards();
     }
 
-    function setTimeLimitPreset(mins) {
-      document.getElementById('parentTimeLimitInput').value = mins;
+    function setTimeLimitPreset(minutes) {
+      document.getElementById('parentTimeLimitInput').value = minutes;
     }
 
     function resetTodayUsedTime() {
       appState.parent.usedSecondsToday = 0;
       appState.parent.lastDateKey = getTodayDateKey();
       saveLocalState();
+      updateTimerDisplay();
       showCloudFeedback('已重設今日已用學習時間！', true);
     }
 
-    function showCloudFeedback(msg, ok = true) {
-      const el = document.getElementById('cloudActionFeedback');
-      el.classList.remove('hidden');
-      el.className = `text-xs font-bold px-3 py-2 rounded-xl ${
-        ok ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-800'
-      }`;
-      el.textContent = msg;
+    function showCloudFeedback(msg, isSuccess = true) {
+      const box = document.getElementById('cloudActionFeedback');
+      if (!box) return;
+      box.textContent = msg;
+      box.className = isSuccess
+        ? 'text-xs font-bold px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800'
+        : 'text-xs font-bold px-3 py-2 rounded-xl bg-rose-100 text-rose-800';
+      box.classList.remove('hidden');
     }
 
     async function manualForceCloudSync() {
@@ -2254,47 +2281,48 @@
       showCloudFeedback(res.message, res.ok);
     }
 
-    function resetCurrentProfileProgress() {
-      const current = getActiveProfile();
-      const fresh = createDefaultProfile(current.name, current.age, current.grade, current.avatar);
-      fresh.id = current.id;
-      fresh.stars = 0;
-      fresh.level = Math.max(1, GRADE_ORDER.indexOf(current.grade) + 1);
-      fresh.xp = 0;
-      fresh.unlockedStickers = [];
-      fresh.redemptions = [];
-      fresh.seenPrompts = [];
-
-      const idx = appState.profiles.findIndex((p) => p.id === current.id);
-      if (idx !== -1) appState.profiles[idx] = fresh;
-      saveLocalState();
-      renderAllViews();
-      syncActiveProfileToCloud(true);
-      showCloudFeedback(`已重設「${current.name}」的學習紀錄並同步至雲端。`, true);
-    }
-
     async function saveParentSettings() {
-      const limitVal = Math.max(0, Number(document.getElementById('parentTimeLimitInput').value || 0));
-      const newPin = document.getElementById('newParentPinInput').value.trim();
+      syncDraftVouchersFromInputs();
 
-      appState.parent.dailyLimitMinutes = limitVal;
-      if (newPin.length >= 4) {
+      const newLimit = Math.max(0, Math.min(240, Number(document.getElementById('parentTimeLimitInput').value || 0)));
+      appState.parent.dailyLimitMinutes = newLimit;
+
+      const newPin = document.getElementById('newParentPinInput').value.trim();
+      if (newPin && newPin.length >= 4) {
         appState.parent.pin = newPin;
       }
 
-      syncDraftVouchersFromInputs();
-
       saveLocalState();
+      updateTimerDisplay();
       renderAllViews();
       await syncActiveProfileToCloud(true);
       closeParentModal();
     }
 
-    // =========================================================================
-    // 9. UTILITIES & INITIALIZATION
-    // =========================================================================
+    async function resetCurrentProfileProgress() {
+      const profile = getActiveProfile();
+      const baseIdx = GRADE_ORDER.indexOf(profile.grade);
+      profile.stars = 20;
+      profile.level = Math.max(1, baseIdx + 1);
+      profile.xp = 0;
+      profile.seenPrompts = [];
+      profile.stats = {
+        chinese: { answered: 0, correct: 0 },
+        english: { answered: 0, correct: 0 },
+        math: { answered: 0, correct: 0 },
+        gs: { answered: 0, correct: 0 },
+        all: { answered: 0, correct: 0 }
+      };
+      profile.topicStats = {};
+      saveLocalState();
+      renderAllViews();
+      await syncActiveProfileToCloud(true);
+      showCloudFeedback(`已重設「${profile.name}」的學習紀錄。`, true);
+    }
+
     function renderAllViews() {
       updateHeaderUI();
+      updateTimerDisplay();
       renderHome();
       renderProgress();
       renderRewards();
