@@ -395,37 +395,6 @@
     </div>
   </div>
 
-  <!-- PARENT & SHARED FIREBASE CLOUD MODAL -->
-  <div id="parentModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-xl font-black text-slate-800">🔒 家長控制、時間限制與共用雲端資料庫</h3>
-        <button type="button" onclick="closeParentModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
-      </div>
-
-      <!-- PIN Gate -->
-      <div id="parentPinGate" class="space-y-4 py-2">
-        <p class="text-sm text-slate-600">請輸入家長密碼以設定每日學習時間、獎勵券及共用 Firebase 雲端資料庫（預設密碼：<span class="font-mono font-bold">1234</span>）。</p>
-        <div class="flex gap-2.5">
-          <input id="parentPinInput" type="password" maxlength="8" placeholder="輸入 4 位數字密碼" class="flex-1 px-4 py-2.5 rounded-2xl border border-slate-200 font-bold text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-400" />
-          <button type="button" onclick="verifyParentPin()" class="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm pop-btn">
-            解鎖
-          </button>
-        </div>
-        <p id="pinErrorMsg" class="text-xs text-rose-600 font-bold hidden">密碼錯誤，請再試一次（預設為 1234）。</p>
-      </div>
-
-      <!-- Unlocked Settings -->
-      <div id="parentSettingsBody" class="hidden space-y-5">
-        <!-- Time Limit & PIN -->
-        <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
-          <h4 class="font-black text-emerald-900 text-sm">⏱️ 每日學習時間限制（分鐘）</h4>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="setTimeLimitPreset(0)" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold hover:bg-emerald-100">無限制</button>
-            <button type="button" onclick="setTimeLimitPreset(15)" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold hover:bg-emerald-100">15 分鐘</button>
-            <button type="button" onclick="setTimeLimitPreset(30)" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold hover:bg-emerald-100">30 分鐘</button>
-            <button type="button" onclick="setTimeLimitPreset(45)" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold hover:bg-emerald-100">45 分鐘</button>
-            <input id="parentTimeLimitInput" type="number" min="0" max="240" class="w-24 px-3 py-1.5 rounded-xl border border-emerald-300 text-sm font-bold text-center bg-white" />
   <!-- PARENT SETTINGS MODAL -->
   <div id="parentModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xl w-full p-6 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
@@ -469,7 +438,13 @@
 
         <!-- Custom Vouchers -->
         <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
-          <h4 class="font-black text-amber-900 text-sm">🎟️ 自訂獎勵兌換券（目前小朋友適用）</h4>
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-black text-amber-900 text-sm">🎟️ 自訂獎勵兌換券（目前小朋友適用）</h4>
+            <button type="button" onclick="addParentVoucherRow()" class="px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm">
+              ＋ 新增獎勵券
+            </button>
+          </div>
+          <p class="text-xs text-amber-800/80">可直接修改獎勵名稱與所需星星（⭐），完成後按下方「儲存家長設定」。</p>
           <div id="parentVouchersEditor" class="space-y-2"></div>
         </div>
 
@@ -1967,7 +1942,7 @@
       saveLocalState();
       updateHeaderUI();
       renderRewards();
-      if (normalizeDbUrl(appState.cloud.dbUrl)) syncActiveProfileToCloud(true);
+      syncActiveProfileToCloud(true);
     }
 
     function redeemVoucher(voucherId) {
@@ -1980,7 +1955,7 @@
       saveLocalState();
       updateHeaderUI();
       renderRewards();
-      if (normalizeDbUrl(appState.cloud.dbUrl)) syncActiveProfileToCloud(true);
+      syncActiveProfileToCloud(true);
     }
 
     async function refreshCommunityLeaderboard(pushCurrentFirst = false) {
@@ -2186,19 +2161,72 @@
       document.getElementById('parentTimeLimitInput').value = appState.parent.dailyLimitMinutes || 0;
       document.getElementById('newParentPinInput').value = '';
 
+      if (!Array.isArray(profile.vouchers) || profile.vouchers.length === 0) {
+        profile.vouchers = JSON.parse(JSON.stringify(DEFAULT_VOUCHERS));
+      }
+
+      renderParentVouchersEditor();
+      updateCloudBadgeUI();
+    }
+
+    function renderParentVouchersEditor() {
+      const profile = getActiveProfile();
       const vEditor = document.getElementById('parentVouchersEditor');
       vEditor.innerHTML = '';
+
       (profile.vouchers || []).forEach((v, idx) => {
         const row = document.createElement('div');
-        row.className = 'flex flex-col sm:flex-row gap-2';
+        row.className = 'flex items-center gap-2 voucher-edit-row';
         row.innerHTML = `
-          <input type="text" data-v-title="${idx}" value="${escapeAttr(v.title)}" class="flex-1 px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs font-bold" />
-          <input type="number" min="5" max="999" data-v-cost="${idx}" value="${v.cost}" class="w-24 px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs font-bold text-center" />
+          <input type="text" data-v-title="${idx}" value="${escapeAttr(v.title)}" placeholder="獎勵內容（例如：睇卡通 20 分鐘）" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="number" min="5" max="999" data-v-cost="${idx}" value="${v.cost}" class="w-20 px-2 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-bold text-center text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <span class="text-xs font-bold text-amber-700">⭐</span>
+          </div>
+          <button type="button" onclick="removeParentVoucherRow(${idx})" title="刪除此獎勵" class="px-2.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold shrink-0">
+            ✕
+          </button>
         `;
         vEditor.appendChild(row);
       });
+    }
 
-      updateCloudBadgeUI();
+    function syncDraftVouchersFromInputs() {
+      const profile = getActiveProfile();
+      const updated = [];
+      document.querySelectorAll('#parentVouchersEditor .voucher-edit-row').forEach((row, idx) => {
+        const titleInput = row.querySelector('[data-v-title]');
+        const costInput = row.querySelector('[data-v-cost]');
+        const existing = profile.vouchers[idx] || { id: 'v_' + Date.now() + '_' + idx };
+        updated.push({
+          id: existing.id,
+          title: (titleInput?.value || '').trim() || '自選小獎勵',
+          cost: Math.max(5, Number(costInput?.value || 50))
+        });
+      });
+      profile.vouchers = updated;
+    }
+
+    function addParentVoucherRow() {
+      syncDraftVouchersFromInputs();
+      const profile = getActiveProfile();
+      profile.vouchers.push({
+        id: 'v_' + Date.now().toString(36),
+        title: '自選親子活動一次',
+        cost: 60
+      });
+      renderParentVouchersEditor();
+    }
+
+    function removeParentVoucherRow(index) {
+      syncDraftVouchersFromInputs();
+      const profile = getActiveProfile();
+      if (profile.vouchers.length <= 1) {
+        showCloudFeedback('最少需保留 1 張獎勵兌換券。', false);
+        return;
+      }
+      profile.vouchers.splice(index, 1);
+      renderParentVouchersEditor();
     }
 
     function setTimeLimitPreset(mins) {
@@ -2254,15 +2282,7 @@
         appState.parent.pin = newPin;
       }
 
-      const profile = getActiveProfile();
-      document.querySelectorAll('[data-v-title]').forEach((input) => {
-        const i = Number(input.getAttribute('data-v-title'));
-        const costInput = document.querySelector(`[data-v-cost="${i}"]`);
-        if (profile.vouchers[i]) {
-          profile.vouchers[i].title = input.value.trim() || profile.vouchers[i].title;
-          profile.vouchers[i].cost = Math.max(5, Number(costInput?.value || profile.vouchers[i].cost));
-        }
-      });
+      syncDraftVouchersFromInputs();
 
       saveLocalState();
       renderAllViews();
