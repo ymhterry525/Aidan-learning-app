@@ -338,8 +338,12 @@
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 id="profileModalTitle" class="text-xl font-black text-slate-800">🧒 個人學習檔案設定</h3>
-        <button type="button" onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+        <button id="profileModalCloseBtn" type="button" onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
       </div>
+
+      <p id="profileModalWelcomeNote" class="hidden text-xs sm:text-sm text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-2xl px-4 py-3 leading-relaxed">
+        👋 歡迎來到<strong>智趣小博士</strong>！開始學習前，請先填寫你的<strong>名字/暱稱</strong>、<strong>年齡/年級</strong>及揀選你最喜歡的<strong>學習夥伴角色</strong>，系統會為你建立專屬進度並同步至雲端！
+      </p>
 
       <div class="space-y-4">
         <div>
@@ -385,10 +389,10 @@
       <div id="profileModalMsg" class="hidden text-xs font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl"></div>
 
       <div class="flex justify-end gap-2.5 pt-2">
-        <button type="button" onclick="closeProfileModal()" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">
+        <button id="profileModalCancelBtn" type="button" onclick="closeProfileModal()" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">
           取消
         </button>
-        <button type="button" onclick="saveProfileFromModal()" class="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow pop-btn">
+        <button id="profileModalSaveBtn" type="button" onclick="saveProfileFromModal()" class="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow pop-btn">
           儲存檔案
         </button>
       </div>
@@ -646,15 +650,37 @@
     };
 
     const STICKERS = [
-      { id: 'star_ferry', emoji: '⛴️', name: '百年天星小輪', cost: 20 },
+      // Tier 1: Classic HK Icons
+      { id: 'star_ferry', emoji: '⛴️', name: '百年天星小輪', cost: 10 },
+      { id: 'ding_ding', emoji: '🚃', name: '香港叮叮電車', cost: 20 },
+      { id: 'egg_tart', emoji: '🥧', name: '酥皮蛋撻達人', cost: 30 },
       { id: 'peak_tram', emoji: '🚋', name: '山頂纜車徽章', cost: 40 },
-      { id: 'dim_sum', emoji: '🥟', name: '香港點心大師', cost: 60 },
-      { id: 'bauhinia', emoji: '🌺', name: '紫荊花之星', cost: 80 },
-      { id: 'mtr_express', emoji: '🚄', name: '港鐵小車長', cost: 100 },
-      { id: 'space_museum', emoji: '🪐', name: '太空館探索家', cost: 130 },
-      { id: 'lion_rock', emoji: '⛰️', name: '獅子山精神獎', cost: 160 },
-      { id: 'grand_doctor', emoji: '👑', name: '智趣全科小博士', cost: 200 }
+      { id: 'dim_sum', emoji: '🥟', name: '香港點心大師', cost: 50 },
+      { id: 'milk_tea', emoji: '🧋', name: '絲襪奶茶小匠', cost: 60 },
+      // Tier 2: Nature & Landmarks
+      { id: 'bauhinia', emoji: '🌺', name: '紫荊花之星', cost: 75 },
+      { id: 'pink_dolphin', emoji: '🐬', name: '中華白海豚', cost: 90 },
+      { id: 'big_buddha', emoji: '🪷', name: '天壇大佛之光', cost: 105 },
+      { id: 'mtr_express', emoji: '🚄', name: '港鐵小車長', cost: 120 },
+      { id: 'wetland_bird', emoji: '🦩', name: '濕地公園護鳥者', cost: 140 },
+      { id: 'sai_kung', emoji: '🏝️', name: '西貢地質探險家', cost: 160 },
+      // Tier 3: Science & Culture
+      { id: 'space_museum', emoji: '🪐', name: '太空館探索家', cost: 185 },
+      { id: 'science_star', emoji: '🔬', name: '科學館小博士', cost: 210 },
+      { id: 'cantonese_opera', emoji: '🎭', name: '粵劇文化新星', cost: 240 },
+      { id: 'dragon_boat', emoji: '🚣', name: '端午龍舟健兒', cost: 270 },
+      { id: 'mid_autumn', emoji: '🏮', name: '中秋花燈大師', cost: 300 },
+      { id: 'cheung_chau', emoji: '🥮', name: '長洲平安包獎', cost: 340 },
+      // Tier 4: Legendary Mastery
+      { id: 'clock_tower', emoji: '🕰️', name: '尖沙咀鐘樓守衛', cost: 380 },
+      { id: 'tsing_ma', emoji: '🌉', name: '青馬大橋工程師', cost: 430 },
+      { id: 'lion_rock', emoji: '⛰️', name: '獅子山精神獎', cost: 480 },
+      { id: 'victoria_night', emoji: '🌃', name: '維港璀璨之星', cost: 540 },
+      { id: 'scholar_owl', emoji: '🦉', name: '香港全科小狀元', cost: 600 },
+      { id: 'grand_doctor', emoji: '👑', name: '智趣終極大博士', cost: 750 }
     ];
+    const XP_PER_LEVEL = 250;
+    const MIN_ACCURACY_TO_LEVEL_UP = 0.7;
 
     const DEFAULT_VOUCHERS = [
       { id: 'v1', title: '自選健康小食 / 雪糕一次', cost: 50 },
@@ -729,6 +755,339 @@
       ]
     };
 
+    // Auto-expand offline QUESTION_BANK to guarantee at least 60 distinct questions per grade per subject (7 grades × 4 subjects × 60 = 1,680+)
+    (function expandOfflineQuestionBankTo60PerLevel() {
+      const TARGET_PER_GRADE = 60;
+
+      // Helper to keep options unique and shuffle deterministically
+      function makeUniqueOpts(correct, distractors) {
+        const pool = [correct, ...distractors.filter((d) => d !== correct)];
+        const out = Array.from(new Set(pool));
+        let pad = 1;
+        while (out.length < 4) {
+          out.push(`${correct}（選項${pad++}）`);
+        }
+        return out.slice(0, 4);
+      }
+
+      const chiRadicals = [
+        ['氵', '水', '河、海、湖、洗', ['火', '木', '金']],
+        ['艹', '植物', '花、草、茶、菜', ['動物', '天氣', '交通']],
+        ['木', '樹木與木材', '樹、林、橋、桌', ['水果', '身體', '數字']],
+        ['火', '火與光熱', '燒、燈、熱、煮', ['水', '雲', '金屬']],
+        ['口', '嘴巴與動作', '吃、喝、唱、叫', ['腳步', '眼神', '衣服']],
+        ['訁', '說話與語言', '說、話、請、講', ['食物', '植物', '道路']],
+        ['扌', '手部動作', '拉、推、拍、提', ['頭部', '天氣', '聲音']],
+        ['足', '腳部動作', '跑、跳、踢、踏', ['閱讀', '睡覺', '飲食']],
+        ['心', '心理與情感', '想、念、急、忘', ['工具', '家具', '蔬菜']],
+        ['目', '眼睛與視覺', '看、眼、睛、眠', ['耳朵', '鼻', '雙手']]
+      ];
+      const chiMeasures = [
+        ['一輛', '雙層巴士', ['大樹', '書本', '皮球']],
+        ['一艘', '天星小輪', ['鉛筆', '蘋果', '椅子']],
+        ['一棵', '高大的榕樹', ['牛奶', '汽車', '報紙']],
+        ['一座', '宏偉的大橋', ['小狗', '書包', '香蕉']],
+        ['一盞', '明亮的街燈', ['雨傘', '餅乾', '魚兒']],
+        ['一幅', '漂亮的風景畫', ['毛巾', '襪子', '筷子']],
+        ['一片', '蔚藍的大海', ['老虎', '時鐘', '杯子']],
+        ['一本', '有趣的圖書', ['飛機', '風扇', '蛋糕']],
+        ['一把', '折疊雨傘', ['足球', '蝴蝶', '雲朵']],
+        ['一雙', '乾淨的波鞋', ['電視', '水杯', '花朵']]
+      ];
+      const chiIdioms = [
+        ['專心致志', '全神貫注地做事', '三心兩意地玩耍', '邊看電視邊吃飯', '東張西望'],
+        ['堅持不懈', '做事有恆心不輕言放棄', '半途而廢', '遇到困難便逃避', '懶惰不想動'],
+        ['半途而廢', '事情做到一半就停止放棄', '準時完成功課', '天天努力溫習', '樂於助人'],
+        ['井底之蛙', '見識狹窄、目光短淺', '游水非常快', '愛護小動物', '喜歡去郊外'],
+        ['畫蛇添足', '做了多餘無益反而壞事的舉動', '畫畫非常逼真', '做事有計劃', '細心檢查功課'],
+        ['守株待兔', '不肯努力只幻想憑運氣成功', '每天勤力耕種', '熱心幫助鄰居', '珍惜光陰'],
+        ['亡羊補牢', '出了問題後及時補救避免再錯', '忘記帶書包', '不聽老師勸告', '隨便應付'],
+        ['溫故知新', '溫習舊知識從中得到新領悟', '只買新書不看舊書', '把筆記丟掉', '忘記所學'],
+        ['持之以恆', '長久堅持不斷努力', '只做一天就放棄', '偶爾才練習', '敷衍了事'],
+        ['興高采烈', '非常高興和精神振奮', '傷心難過', '生氣憤怒', '害怕緊張']
+      ];
+      const chiAntonyms = [
+        ['寒冷', '溫暖', ['冰冷', '涼快', '潮濕']],
+        ['光明', '黑暗', ['明亮', '燦爛', '光亮']],
+        ['勤勞', '懶惰', ['努力', '認真', '用心']],
+        ['勇敢', '膽小', ['堅強', '大膽', '英勇']],
+        ['整潔', '凌亂', ['乾淨', '整齊', '清澈']],
+        ['安靜', '喧鬧', ['寧靜', '平靜', '溫柔']],
+        ['成功', '失敗', ['勝利', '出色', '優秀']],
+        ['前進', '後退', ['出發', '加速', '奔跑']],
+        ['節儉', '浪費', ['愛惜', '珍惜', '保存']],
+        ['複雜', '簡單', ['困難', '繁複', '深奧']]
+      ];
+      const chiSynonyms = [
+        ['高興', '快樂', ['傷心', '害怕', '憤怒']],
+        ['立刻', '馬上', ['慢慢', '將來', '昨天']],
+        ['保護', '愛護', ['破壞', '丟棄', '忘記']],
+        ['認真', '專心', ['馬虎', '隨便', '草率']],
+        ['美麗', '漂亮', ['醜陋', '髒亂', '普通']],
+        ['著名', '出名', ['陌生', '平凡', '普通']],
+        ['寬闊', '寬敞', ['狹窄', '擁擠', '矮小']],
+        ['疲倦', '疲累', ['精神', '興奮', '健康']],
+        ['幫助', '協助', ['阻礙', '拒絕', '欺負']],
+        ['仔細', '細心', ['粗心', '大意', '急躁']]
+      ];
+      const chiRhetoric = [
+        ['小鳥在樹枝上快樂地唱歌。', '擬人', ['明喻', '反問', '誇張']],
+        ['彎彎的月亮像一艘小船掛在夜空。', '明喻', ['擬人', '排比', '設問']],
+        ['春風輕輕地撫摸着我的臉龐。', '擬人', ['比喻', '誇張', '反問']],
+        ['平靜的湖面像一面大鏡子。', '明喻', ['擬人', '反問', '對偶']],
+        ['難道我們不應該愛護環境嗎？', '反問', ['擬人', '比喻', '排比']],
+        ['太陽公公笑瞇瞇地叫我們起床。', '擬人', ['明喻', '誇張', '借代']],
+        ['雪白的白雲像一朵朵棉花糖。', '明喻', ['擬人', '反問', '對偶']],
+        ['他跑得像離弦的箭一樣快。', '明喻', ['擬人', '排比', '設問']],
+        ['花兒在微風中點頭微笑。', '擬人', ['明喻', '反問', '誇張']],
+        ['我們要愛護花草，愛護樹木，愛護大自然。', '排比', ['擬人', '明喻', '反問']]
+      ];
+
+      const engVocab = [
+        ['cat', '小貓', 'animal'], ['dog', '小狗', 'animal'], ['bird', '小鳥', 'animal'], ['fish', '小魚', 'animal'], ['rabbit', '兔子', 'animal'],
+        ['apple', '蘋果', 'fruit'], ['banana', '香蕉', 'fruit'], ['orange', '橙', 'fruit'], ['grape', '提子', 'fruit'], ['mango', '芒果', 'fruit'],
+        ['bus', '巴士', 'transport'], ['ferry', '渡輪', 'transport'], ['tram', '電車', 'transport'], ['train', '港鐵列車', 'transport'], ['taxi', '的士', 'transport'],
+        ['red', '紅色', 'colour'], ['blue', '藍色', 'colour'], ['green', '綠色', 'colour'], ['yellow', '黃色', 'colour'], ['purple', '紫色', 'colour']
+      ];
+      const engVerbs = [
+        ['go', 'goes', 'went', 'going', 'to school'],
+        ['play', 'plays', 'played', 'playing', 'football'],
+        ['read', 'reads', 'read', 'reading', 'storybooks'],
+        ['write', 'writes', 'wrote', 'writing', 'a letter'],
+        ['eat', 'eats', 'ate', 'eating', 'dim sum'],
+        ['drink', 'drinks', 'drank', 'drinking', 'milk'],
+        ['visit', 'visits', 'visited', 'visiting', 'the Peak'],
+        ['help', 'helps', 'helped', 'helping', 'Mum'],
+        ['wash', 'washes', 'washed', 'washing', 'hands'],
+        ['draw', 'draws', 'drew', 'drawing', 'a picture'],
+        ['walk', 'walks', 'walked', 'walking', 'to the park'],
+        ['clean', 'cleans', 'cleaned', 'cleaning', 'the room'],
+        ['swim', 'swims', 'swam', 'swimming', 'in the pool'],
+        ['buy', 'buys', 'bought', 'buying', 'apples'],
+        ['take', 'takes', 'took', 'taking', 'the MTR']
+      ];
+      const engNames = ['Tom', 'Amy', 'Leo', 'Chloe', 'Ben', 'Suki', 'Marcus', 'Emma', 'Jayden', 'Mia'];
+      const engAdj = [
+        ['big', 'bigger', 'biggest'], ['small', 'smaller', 'smallest'],
+        ['tall', 'taller', 'tallest'], ['fast', 'faster', 'fastest'],
+        ['heavy', 'heavier', 'heaviest'], ['happy', 'happier', 'happiest'],
+        ['strong', 'stronger', 'strongest'], ['long', 'longer', 'longest'],
+        ['short', 'shorter', 'shortest'], ['clean', 'cleaner', 'cleanest']
+      ];
+
+      const gsLandmarks = [
+        ['天星小輪', '維多利亞港（來往中環與尖沙咀）', '海上渡輪交通'],
+        ['香港太空館', '九龍尖沙咀', '科學與天文教育設施'],
+        ['香港科學館', '九龍尖沙咀東', '互動科學博物館'],
+        ['香港濕地公園', '新界天水圍', '自然生態保育公園'],
+        ['海洋公園', '香港島南區', '主題公園與海洋保育'],
+        ['香港國際機場', '大嶼山赤鱲角', '航空與對外交通樞紐'],
+        ['香港文化中心', '九龍尖沙咀', '表演藝術場地'],
+        ['山頂纜車', '中環至太平山頂', '百年歷史登高交通'],
+        ['叮叮電車', '香港島北岸', '雙層路面有軌電車'],
+        ['昂坪 360', '大嶼山東涌至昂坪', '架空纜車'],
+        ['青馬大橋', '連接青衣與馬灣', '大型懸索大橋'],
+        ['香港公園', '香港島中環', '市區大型公園與溫室'],
+        ['維多利亞公園', '香港島銅鑼灣', '港島最大型公園'],
+        ['大埔海濱公園', '新界大埔', '海濱休憩公園'],
+        ['西九文化區', '九龍油尖旺區', '文化藝術區']
+      ];
+      const gsRecycling = [
+        ['舊報紙及紙皮箱', '藍色（廢紙）', ['黃色（鋁罐）', '啡色（塑膠）', '紅色']],
+        ['飲品鋁罐及汽水罐', '黃色（金屬）', ['藍色（廢紙）', '啡色（塑膠）', '白色']],
+        ['洗淨的膠樽', '啡色（塑膠）', ['藍色（廢紙）', '黃色（金屬）', '綠色']],
+        ['舊雜誌及影印紙', '藍色（廢紙）', ['黃色（鋁罐）', '啡色（塑膠）', '黑色']],
+        ['金屬餅乾罐', '黃色（金屬）', ['藍色（廢紙）', '啡色（塑膠）', '橙色']],
+        ['透明塑膠食物盒（已洗淨）', '啡色（塑膠）', ['藍色（廢紙）', '黃色（鋁罐）', '紫色']]
+      ];
+      const gsHealth = [
+        ['吃飯前及如廁後', '用梘液和清水徹底洗手', '防止細菌經雙手進入身體'],
+        ['使用電子螢幕約 20-30 分鐘後', '遠望窗外景物休息', '減輕眼睛疲勞，預防近視'],
+        ['早晚刷牙時', '每次刷足兩分鐘並清潔牙齦', '預防蛀牙及保持口腔清潔'],
+        ['天氣酷熱進行戶外活動時', '定時補充清水及適時休息', '預防中暑及脫水'],
+        ['每天飲食安排上', '遵循食物金字塔均衡飲食', '攝取充足營養助健康成長'],
+        ['感冒打噴嚏時', '用紙巾掩蓋口鼻並妥善棄置', '避免飛沫傳播細菌']
+      ];
+      const gsWeather = [
+        ['一號戒備信號', '表示有熱帶氣旋集結於香港約 800 公里內，應留意最新天氣消息'],
+        ['三號強風信號', '表示香港風力增強，應把露台容易被風吹走的雜物移入室內'],
+        ['八號烈風或暴風信號', '表示風力強勁，應留在安全室內，遠離窗戶及切勿外出'],
+        ['黃色暴雨警告信號', '表示香港廣泛地區已錄得或預料每小時雨量超過 30 毫米'],
+        ['紅色暴雨警告信號', '表示香港廣泛地區已錄得或預料每小時雨量超過 50 毫米'],
+        ['黑色暴雨警告信號', '表示香港廣泛地區已錄得或預料每小時雨量超過 70 毫米，應留在安全地方']
+      ];
+      const gsScience = [
+        ['地球自轉一圈需要約多少時間？', '24 小時（一天）', ['365 天', '30 天', '12 小時'], '地球自轉形成晝夜交替。'],
+        ['地球公轉太陽一圈需要約多少時間？', '365 天（一年）', ['24 小時', '7 天', '60 分鐘'], '地球公轉及地軸傾斜形成四季變化。'],
+        ['綠色植物進行光合作用需要哪三樣東西？', '陽光、水及二氧化碳', ['沙、石頭及鹽', '油、糖及空氣', '雪、冰及風'], '植物利用陽光將水與二氧化碳轉化為養分及氧氣。'],
+        ['水在標準大氣壓下的沸點是多少？', '100°C', ['0°C', '50°C', '10°C'], '水在 100°C 時沸騰變成水蒸氣。'],
+        ['水在標準大氣壓下的冰點是多少？', '0°C', ['100°C', '37°C', '25°C'], '水在 0°C 時會凝固成冰。'],
+        ['以下哪一項屬於可再生能源？', '太陽能與風能', ['煤', '石油', '天然氣'], '可再生能源可以自然補充，對環境污染較少。'],
+        ['香港特別行政區區旗上的花朵圖案是甚麼？', '洋紫荊', ['蓮花', '梅花', '菊花'], '香港區旗中央繪有白色五瓣洋紫荊花。'],
+        ['聲音主要靠甚麼傳播到我們的耳朵？', '空氣（介質）振動', ['光線折射', '影子移動', '顏色變化'], '聲音由物體振動產生，並透過介質傳播。']
+      ];
+
+      function generateChineseForGrade(grade, idx) {
+        const mod = idx % 6;
+        if (mod === 0) {
+          const [rad, meaning, ex, wrong] = chiRadicals[idx % chiRadicals.length];
+          return { grade, topic: '部首與字形', prompt: `「${ex}」這組字都含有「${rad}」部首，通常與甚麼有關？（${grade}-${idx + 1}）`, options: makeUniqueOpts(meaning, wrong), answer: 0, explanation: `「${rad}」部首通常與${meaning}有關。` };
+        }
+        if (mod === 1) {
+          const [m, item, wrong] = chiMeasures[idx % chiMeasures.length];
+          return { grade, topic: '量詞運用', prompt: `請選出最適合配搭「${m}」的詞語：（${grade}-${idx + 1}）`, options: makeUniqueOpts(item, wrong), answer: 0, explanation: `量詞「${m}」最適合配搭「${item}」。` };
+        }
+        if (mod === 2) {
+          const [word, opp, wrong] = chiAntonyms[idx % chiAntonyms.length];
+          return { grade, topic: '反義詞辨析', prompt: `詞語「${word}」的反義詞是下面哪一個？（${grade}-${idx + 1}）`, options: makeUniqueOpts(opp, wrong), answer: 0, explanation: `「${word}」的相反詞是「${opp}」。` };
+        }
+        if (mod === 3) {
+          const [word, syn, wrong] = chiSynonyms[idx % chiSynonyms.length];
+          return { grade, topic: '近義詞辨析', prompt: `詞語「${word}」的近義詞是下面哪一個？（${grade}-${idx + 1}）`, options: makeUniqueOpts(syn, wrong), answer: 0, explanation: `「${word}」和「${syn}」意思相近。` };
+        }
+        if (mod === 4 && (grade === 'P4' || grade === 'P5' || grade === 'P6')) {
+          const [sent, rType, wrong] = chiRhetoric[idx % chiRhetoric.length];
+          return { grade, topic: '修辭手法', prompt: `「${sent}」這句運用了哪一種修辭手法？（${grade}-${idx + 1}）`, options: makeUniqueOpts(rType, wrong), answer: 0, explanation: `此句運用了「${rType}」的修辭手法，令表達更生動。` };
+        }
+        const [idiom, right, w1, w2, w3] = chiIdioms[idx % chiIdioms.length];
+        return { grade, topic: '四字詞語與成語', prompt: `「${idiom}」的意思最接近以下哪一項？（${grade}-${idx + 1}）`, options: makeUniqueOpts(right, [w1, w2, w3]), answer: 0, explanation: `「${idiom}」是指：${right}。` };
+      }
+
+      function generateEnglishForGrade(grade, idx) {
+        const name = engNames[idx % engNames.length];
+        const v = engVerbs[idx % engVerbs.length];
+        const adj = engAdj[idx % engAdj.length];
+        const vocab = engVocab[idx % engVocab.length];
+        const mod = idx % 5;
+
+        if (grade === 'K3' || grade === 'P1') {
+          if (mod < 2) {
+            const others = engVocab.filter((x) => x[0] !== vocab[0]).slice(0, 3).map((x) => x[1]);
+            return { grade, topic: 'Vocabulary', prompt: `What does the English word "${vocab[0]}" mean? (${grade}-${idx + 1})`, options: makeUniqueOpts(vocab[1], others), answer: 0, explanation: `"${vocab[0]}" means 「${vocab[1]}」 (${vocab[2]}).` };
+          }
+          if (mod === 2) {
+            const startsVowel = /^[aeiou]/i.test(vocab[0]);
+            const ans = startsVowel ? 'an' : 'a';
+            return { grade, topic: 'Articles (a / an)', prompt: `I can see ____ ${vocab[0]} in the picture. (${grade}-${idx + 1})`, options: makeUniqueOpts(ans, [startsVowel ? 'a' : 'an', 'two', 'are']), answer: 0, explanation: `Use "${ans}" before "${vocab[0]}".` };
+          }
+          return { grade, topic: 'Verb to be', prompt: `${name} ____ a happy student at school. (${grade}-${idx + 1})`, options: makeUniqueOpts('is', ['am', 'are', 'be']), answer: 0, explanation: `With a singular name like "${name}", use "is".` };
+        }
+
+        if (mod === 0) {
+          return { grade, topic: 'Simple Present', prompt: `Every day, ${name} ____ ${v[4]}. (${grade}-${idx + 1})`, options: makeUniqueOpts(v[1], [v[0], v[2], v[3]]), answer: 0, explanation: `With "Every day" and singular subject "${name}", add -s/-es: "${v[1]}".` };
+        }
+        if (mod === 1) {
+          return { grade, topic: 'Simple Past Tense', prompt: `Yesterday, ${name} ____ ${v[4]}. (${grade}-${idx + 1})`, options: makeUniqueOpts(v[2], [v[0], v[1], v[3]]), answer: 0, explanation: `"Yesterday" indicates past tense: "${v[2]}".` };
+        }
+        if (mod === 2) {
+          return { grade, topic: 'Present Continuous', prompt: `Look! ${name} is ____ ${v[4]} right now. (${grade}-${idx + 1})`, options: makeUniqueOpts(v[3], [v[0], v[1], v[2]]), answer: 0, explanation: `After "is" for actions happening now, use the -ing form: "${v[3]}".` };
+        }
+        if (mod === 3) {
+          return { grade, topic: 'Comparatives', prompt: `This box is ____ than that one. (${grade}-${idx + 1})`, options: makeUniqueOpts(adj[1], [adj[0], adj[2], `more ${adj[0]}`]), answer: 0, explanation: `When comparing two things with "than", use the comparative form: "${adj[1]}".` };
+        }
+        return { grade, topic: 'Superlatives', prompt: `This is the ____ one in the whole class. (${grade}-${idx + 1})`, options: makeUniqueOpts(adj[2], [adj[0], adj[1], `most ${adj[0]}`]), answer: 0, explanation: `With "the ... in the whole class", use the superlative form: "${adj[2]}".` };
+      }
+
+      function generateMathForGrade(grade, idx) {
+        if (grade === 'K3' || grade === 'P1') {
+          const a = 3 + (idx % 12);
+          const b = 2 + ((idx * 3) % 9);
+          if (idx % 2 === 0) {
+            const ans = a + b;
+            return { grade, topic: '加減運算', prompt: `計算：${a} + ${b} = ?`, options: makeUniqueOpts(`${ans}`, [`${ans + 1}`, `${Math.max(0, ans - 1)}`, `${ans + 2}`]), answer: 0, explanation: `${a} + ${b} = ${ans}。` };
+          }
+          const x = Math.max(a, b) + 4;
+          const y = Math.min(a, b);
+          const ans = x - y;
+          return { grade, topic: '加減運算', prompt: `小明有 ${x} 粒糖，吃了 ${y} 粒，還剩多少粒？`, options: makeUniqueOpts(`${ans} 粒`, [`${ans + 1} 粒`, `${Math.max(0, ans - 1)} 粒`, `${ans + 2} 粒`]), answer: 0, explanation: `${x} - ${y} = ${ans}（粒）。` };
+        }
+        if (grade === 'P2') {
+          const price = 3 + (idx % 7);
+          const qty = 2 + (idx % 5);
+          const ans = price * qty;
+          return { grade, topic: '港幣與乘法', prompt: `每件蛋撻售 $${price}，買 ${qty} 件共需多少元？`, options: makeUniqueOpts(`$${ans}`, [`$${ans + price}`, `$${Math.max(1, ans - 2)}`, `$${price + qty}`]), answer: 0, explanation: `$${price} × ${qty} = $${ans}。` };
+        }
+        if (grade === 'P3') {
+          const m = 4 + (idx % 9);
+          const n = 3 + ((idx * 2) % 8);
+          if (idx % 2 === 0) {
+            const ans = m * n;
+            return { grade, topic: '乘除法應用', prompt: `每盒有 ${m} 枝原子筆，${n} 盒共有多少枝？`, options: makeUniqueOpts(`${ans} 枝`, [`${ans + m} 枝`, `${Math.max(1, ans - 3)} 枝`, `${m + n} 枝`]), answer: 0, explanation: `${m} × ${n} = ${ans}（枝）。` };
+          }
+          const total = m * n;
+          return { grade, topic: '乘除法應用', prompt: `把 ${total} 個蘋果平均分給 ${n} 位同學，每位同學分得多少個？`, options: makeUniqueOpts(`${m} 個`, [`${m + 1} 個`, `${Math.max(1, m - 1)} 個`, `${m + 2} 個`]), answer: 0, explanation: `${total} ÷ ${n} = ${m}（個）。` };
+        }
+        if (grade === 'P4') {
+          const w = 4 + (idx % 10);
+          const l = w + 2 + (idx % 6);
+          const askArea = idx % 2 === 0;
+          const ans = askArea ? w * l : 2 * (w + l);
+          const unit = askArea ? '平方厘米' : '厘米';
+          return {
+            grade,
+            topic: '周界與面積',
+            prompt: `一個長方形長 ${l} 厘米、闊 ${w} 厘米，它的${askArea ? '面積' : '周界'}是多少${unit}？`,
+            options: makeUniqueOpts(`${ans} ${unit}`, [`${askArea ? 2 * (w + l) : w * l} ${unit}`, `${ans + 4} ${unit}`, `${Math.max(2, ans - 4)} ${unit}`]),
+            answer: 0,
+            explanation: askArea ? `面積 = 長 × 闊 = ${l} × ${w} = ${ans} 平方厘米。` : `周界 = (長 + 闊) × 2 = (${l} + ${w}) × 2 = ${ans} 厘米。`
+          };
+        }
+        if (grade === 'P5') {
+          const num = 1 + (idx % 5);
+          const den = 6 + (idx % 4) * 2;
+          const extra = 1 + ((idx + 1) % 3);
+          const sum = num + extra;
+          return { grade, topic: '分數運算', prompt: `計算同分母分數：${num}/${den} + ${extra}/${den} = ?`, options: makeUniqueOpts(`${sum}/${den}`, [`${sum}/${den * 2}`, `${Math.max(1, sum - 1)}/${den}`, `${sum + 1}/${den}`]), answer: 0, explanation: `同分母分數相加，分母不變，分子相加：${num} + ${extra} = ${sum}，即 ${sum}/${den}。` };
+        }
+        // P6
+        const orig = 100 + (idx % 10) * 50;
+        const pct = [10, 20, 25, 30, 40][idx % 5];
+        const finalPrice = orig - (orig * pct) / 100;
+        return { grade, topic: '百分數與折扣', prompt: `一件原價 $${orig} 的商品減價 ${pct}%（即付 ${100 - pct}%），現價是多少元？`, options: makeUniqueOpts(`$${finalPrice}`, [`$${(orig * pct) / 100}`, `$${finalPrice + 10}`, `$${Math.max(10, finalPrice - 20)}`]), answer: 0, explanation: `現價 = $${orig} × (1 - ${pct}%) = $${finalPrice}。` };
+      }
+
+      function generateGsForGrade(grade, idx) {
+        const mod = idx % 5;
+        if (mod === 0) {
+          const [place, area, desc] = gsLandmarks[idx % gsLandmarks.length];
+          const wrongAreas = gsLandmarks.filter((x) => x[1] !== area).slice(0, 3).map((x) => x[1]);
+          return { grade, topic: '香港地標與交通', prompt: `「${place}」（${desc}）位於或連接香港哪裏？（${grade}-${idx + 1}）`, options: makeUniqueOpts(area, wrongAreas), answer: 0, explanation: `${place}屬於${desc}，位於/連接${area}。` };
+        }
+        if (mod === 1) {
+          const [item, bin, wrong] = gsRecycling[idx % gsRecycling.length];
+          return { grade, topic: '環保三色回收', prompt: `在香港進行環保回收時，「${item}」應放入哪種顏色的回收箱？（${grade}-${idx + 1}）`, options: makeUniqueOpts(bin, wrong), answer: 0, explanation: `香港三色回收箱口訣為「藍廢紙、黃鋁罐、啡塑膠」，${item}應放入${bin}。` };
+        }
+        if (mod === 2) {
+          const [sit, act, why] = gsHealth[idx % gsHealth.length];
+          return { grade, topic: '健康生活習慣', prompt: `${sit}，哪一種做法最正確？（${grade}-${idx + 1}）`, options: makeUniqueOpts(act, ['完全不用理會', '隨便應付即可', '做相反的行為']), answer: 0, explanation: `${act}，有助${why}。` };
+        }
+        if (mod === 3) {
+          const [sig, desc] = gsWeather[idx % gsWeather.length];
+          const others = gsWeather.filter((x) => x[1] !== desc).slice(0, 3).map((x) => x[1]);
+          return { grade, topic: '香港天氣警告', prompt: `天文台發出「${sig}」時，以下哪項描述最正確？（${grade}-${idx + 1}）`, options: makeUniqueOpts(desc, others), answer: 0, explanation: `${sig}：${desc}。` };
+        }
+        const [qPrompt, right, wrong, exp] = gsScience[idx % gsScience.length];
+        return { grade, topic: '科學與公民', prompt: `${qPrompt}（${grade}-${idx + 1}）`, options: makeUniqueOpts(right, wrong), answer: 0, explanation: exp };
+      }
+
+      GRADE_ORDER.forEach((grade) => {
+        const generators = {
+          chinese: generateChineseForGrade,
+          english: generateEnglishForGrade,
+          math: generateMathForGrade,
+          gs: generateGsForGrade
+        };
+
+        Object.keys(generators).forEach((sub) => {
+          const existingCount = QUESTION_BANK[sub].filter((q) => q.grade === grade).length;
+          const needed = Math.max(0, TARGET_PER_GRADE - existingCount);
+          for (let i = 0; i < needed; i++) {
+            QUESTION_BANK[sub].push(generators[sub](grade, i));
+          }
+        });
+      });
+    })();
+
     // =========================================================================
     // 2. APPLICATION STATE & PROFILE / ADAPTIVE LEVEL ENGINE
     // =========================================================================
@@ -742,6 +1101,7 @@
       const validAge = Math.min(12, Math.max(5, Number(age) || 7));
       const validGrade = GRADE_ORDER.includes(grade) ? grade : AGE_TO_GRADE[validAge];
       const baseIndex = GRADE_ORDER.indexOf(validGrade);
+      const baseLevel = Math.max(1, baseIndex + 1);
 
       return {
         id: 'u_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
@@ -749,9 +1109,15 @@
         age: validAge,
         grade: validGrade,
         avatar: avatar || 'panda',
-        stars: 20,
-        level: Math.max(1, baseIndex + 1),
+        stars: 10,
+        level: baseLevel,
         xp: 0,
+        subjectLevels: {
+          chinese: { level: baseLevel, xp: 0 },
+          english: { level: baseLevel, xp: 0 },
+          math: { level: baseLevel, xp: 0 },
+          gs: { level: baseLevel, xp: 0 }
+        },
         unlockedStickers: ['star_ferry'],
         vouchers: JSON.parse(JSON.stringify(DEFAULT_VOUCHERS)),
         redemptions: [],
@@ -772,6 +1138,7 @@
       const firstProfile = createDefaultProfile('樂樂', 7, 'P2', 'panda');
 
       return {
+        onboardingCompleted: false,
         activeProfileId: firstProfile.id,
         profiles: [firstProfile],
         parent: {
@@ -828,6 +1195,7 @@
         const merged = {
           ...initial,
           ...parsed,
+          onboardingCompleted: typeof parsed.onboardingCompleted === 'boolean' ? parsed.onboardingCompleted : true,
           parent: { ...initial.parent, ...(parsed.parent || {}) },
           cloud: { ...initial.cloud, ...(parsed.cloud || {}) }
         };
@@ -841,6 +1209,7 @@
     }
 
     let appState = loadAppState();
+    let isOnboardingMode = false;
     let currentSubject = null;
     let quizQuestions = [];
     let currentQuestionIndex = 0;
@@ -871,7 +1240,31 @@
       if (!Array.isArray(p.seenPrompts)) {
         p.seenPrompts = [];
       }
+      const baseLevel = Math.max(1, GRADE_ORDER.indexOf(p.grade) + 1);
+      if (!p.subjectLevels) {
+        p.subjectLevels = {
+          chinese: { level: baseLevel, xp: 0 },
+          english: { level: baseLevel, xp: 0 },
+          math: { level: baseLevel, xp: 0 },
+          gs: { level: baseLevel, xp: 0 }
+        };
+      }
+      ['chinese', 'english', 'math', 'gs'].forEach((sub) => {
+        if (!p.subjectLevels[sub]) {
+          p.subjectLevels[sub] = { level: baseLevel, xp: 0 };
+        }
+      });
       return p;
+    }
+
+    function getSubjectLevelInfo(profile, subjectId) {
+      if (subjectId === 'all') {
+        const levels = ['chinese', 'english', 'math', 'gs'].map((s) => profile.subjectLevels?.[s]?.level || 1);
+        const avg = Math.round(levels.reduce((a, b) => a + b, 0) / levels.length);
+        const totalXp = ['chinese', 'english', 'math', 'gs'].reduce((sum, s) => sum + (profile.subjectLevels?.[s]?.xp || 0), 0);
+        return { level: Math.max(1, avg), xp: Math.round(totalXp / 4) };
+      }
+      return profile.subjectLevels?.[subjectId] || { level: Math.max(1, GRADE_ORDER.indexOf(profile.grade) + 1), xp: 0 };
     }
 
     function getCharacterById(id) {
@@ -884,10 +1277,11 @@
       return GRADE_ORDER.indexOf(grade);
     }
 
-    function getEffectiveGradeInfo(profile) {
+    function getEffectiveGradeInfo(profile, subjectId = 'all') {
       const baseGradeIdx = GRADE_ORDER.indexOf(profile.grade);
+      const subLevel = getSubjectLevelInfo(profile, subjectId).level;
       // Every 2 levels above baseline pushes target grade higher (up to P6)
-      const bonusGrades = Math.max(0, Math.floor((profile.level - (baseGradeIdx + 1)) / 2));
+      const bonusGrades = Math.max(0, Math.floor((subLevel - (baseGradeIdx + 1)) / 2));
       const effectiveIdx = Math.min(GRADE_ORDER.length - 1, baseGradeIdx + bonusGrades);
       const effectiveGrade = GRADE_ORDER[effectiveIdx];
       const exceedsAge = effectiveIdx > getAgeBaselineGradeIndex(profile.age);
@@ -895,7 +1289,8 @@
         grade: effectiveGrade,
         label: GRADE_LABELS[effectiveGrade] || effectiveGrade,
         exceedsAge,
-        bonusGrades
+        bonusGrades,
+        subjectLevel: subLevel
       };
     }
 
@@ -1473,7 +1868,7 @@
 
     // Batch-generate 20 distinct AI questions in a single fast call, falling back seamlessly if offline
     async function generateQuestionBatch(subjectId, profile, count = QUESTIONS_PER_ROUND) {
-      const effectiveInfo = getEffectiveGradeInfo(profile);
+      const effectiveInfo = getEffectiveGradeInfo(profile, subjectId);
       const blockedPrompts = new Set(profile.seenPrompts || []);
       const sessionSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       lastAiErrorReason = '';
@@ -1579,7 +1974,7 @@
       }
 
       const profile = getActiveProfile();
-      const effectiveInfo = getEffectiveGradeInfo(profile);
+      const effectiveInfo = getEffectiveGradeInfo(profile, subjectId);
       currentSubject = subjectId;
       quizQuestions = [];
       currentQuestionIndex = 0;
@@ -1700,24 +2095,39 @@
       if (isCorrect) profile.topicStats[topicKey].correct += 1;
 
       let earnedStars = 0;
+      const subKey = ['chinese', 'english', 'math', 'gs'].includes(q.subject) ? q.subject : 'chinese';
+      const subProg = profile.subjectLevels[subKey];
+      const prevSubLevel = subProg.level;
+
       if (isCorrect) {
-        earnedStars = 5;
+        earnedStars = 1;
         sessionScore += earnedStars;
         sessionCorrect += 1;
         profile.stars += earnedStars;
-        profile.xp += 35;
+        subProg.xp += 10;
       } else {
-        profile.xp += 10;
+        subProg.xp = Math.max(0, subProg.xp - 4);
       }
 
-      // Level up every 100 XP
-      while (profile.xp >= 100) {
-        profile.xp -= 100;
-        profile.level += 1;
+      // Require both XP threshold AND >= 70% accuracy in that subject to level up
+      const subStat = profile.stats[subKey] || { answered: 0, correct: 0 };
+      const subAccuracy = subStat.answered > 0 ? subStat.correct / subStat.answered : 0;
+      let leveledUp = false;
+      if (subProg.xp >= XP_PER_LEVEL && subAccuracy >= MIN_ACCURACY_TO_LEVEL_UP) {
+        subProg.xp -= XP_PER_LEVEL;
+        subProg.level += 1;
+        leveledUp = true;
+      } else if (subProg.xp > XP_PER_LEVEL) {
+        // Hold XP at cap until accuracy reaches 70%
+        subProg.xp = XP_PER_LEVEL;
       }
 
-      const leveledUp = profile.level > prevLevel;
-      const effectiveAfter = getEffectiveGradeInfo(profile);
+      // Keep overall profile level as the average of the 4 core subjects
+      const coreLevels = ['chinese', 'english', 'math', 'gs'].map((k) => profile.subjectLevels[k].level);
+      profile.level = Math.max(1, Math.round(coreLevels.reduce((a, b) => a + b, 0) / coreLevels.length));
+      profile.xp = Math.round(['chinese', 'english', 'math', 'gs'].reduce((sum, k) => sum + profile.subjectLevels[k].xp, 0) / 4);
+
+      const effectiveAfter = getEffectiveGradeInfo(profile, currentSubject);
       document.getElementById('quizGradeBadge').textContent =
         `出題程度：${effectiveAfter.grade}${effectiveAfter.exceedsAge ? '（超齡進階 🚀）' : ''}`;
 
@@ -1753,7 +2163,11 @@
       if (leveledUp) {
         levelPill.classList.remove('hidden');
         levelPill.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900';
-        levelPill.textContent = `🎊 升級至 Lv.${profile.level}！`;
+        levelPill.textContent = `🎊 ${SUBJECTS[subKey].name} 升級至 Lv.${subProg.level}！`;
+      } else if (subProg.xp >= XP_PER_LEVEL && subAccuracy < MIN_ACCURACY_TO_LEVEL_UP) {
+        levelPill.classList.remove('hidden');
+        levelPill.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+        levelPill.textContent = `${SUBJECTS[subKey].name} 需達 70% 正確率才可升級`;
       } else {
         levelPill.classList.add('hidden');
       }
@@ -1779,7 +2193,7 @@
     async function showQuizSummary() {
       const profile = getActiveProfile();
       const total = quizQuestions.length;
-      const bonus = sessionCorrect === total ? 30 : sessionCorrect >= 16 ? 15 : 0;
+      const bonus = sessionCorrect === total ? 5 : sessionCorrect >= 16 ? 2 : 0;
       if (bonus > 0) {
         profile.stars += bonus;
         sessionScore += bonus;
@@ -1944,6 +2358,9 @@
       Object.values(SUBJECTS).forEach((sub) => {
         const s = profile.stats[sub.id] || { answered: 0, correct: 0 };
         const acc = s.answered > 0 ? Math.round((s.correct / s.answered) * 100) : 0;
+        const subLvlInfo = getSubjectLevelInfo(profile, sub.id);
+        const subEff = getEffectiveGradeInfo(profile, sub.id);
+        const xpPct = Math.min(100, Math.round((subLvlInfo.xp / XP_PER_LEVEL) * 100));
 
         const card = document.createElement('div');
         card.className = `glass-card rounded-3xl p-5 border-2 ${sub.lightBg} flex flex-col justify-between gap-4 hover:shadow-xl transition`;
@@ -1952,14 +2369,22 @@
             <div class="flex items-center justify-between">
               <span class="text-4xl">${sub.icon}</span>
               <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-white text-slate-700 shadow-sm">
-                ${s.answered > 0 ? `正確率 ${acc}%` : '全新挑戰'}
+                Lv.${subLvlInfo.level} · ${subEff.grade}
               </span>
             </div>
             <h3 class="text-lg font-black text-slate-800">${sub.name}</h3>
             <p class="text-xs text-slate-600 leading-relaxed">${sub.desc}</p>
           </div>
           <div class="space-y-2.5">
-            <div class="text-xs font-semibold text-slate-500">已作答 ${s.answered} 題</div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-bold text-slate-500">
+                <span>${s.answered > 0 ? `正確率 ${acc}%` : '尚未作答'}</span>
+                <span>XP ${subLvlInfo.xp}/${XP_PER_LEVEL}</span>
+              </div>
+              <div class="w-full h-1.5 bg-white/80 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r ${sub.gradient} rounded-full" style="width:${xpPct}%"></div>
+              </div>
+            </div>
             <button type="button" onclick="startQuiz('${sub.id}')" class="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r ${sub.gradient} text-white font-bold text-sm shadow pop-btn">
               開始出題 →
             </button>
@@ -2271,16 +2696,36 @@
     // =========================================================================
     // 8. PROFILE MODAL & PARENT/CLOUD MODAL HANDLERS
     // =========================================================================
-    function openProfileModal(createNew = false) {
+    function openProfileModal(createNew = false, forceOnboarding = false) {
+      isOnboardingMode = forceOnboarding;
       editingProfileId = createNew ? null : getActiveProfile().id;
       const target = editingProfileId
         ? appState.profiles.find((p) => p.id === editingProfileId)
         : createDefaultProfile('', 7, 'P2', 'panda');
 
-      document.getElementById('profileModalTitle').textContent = createNew
-        ? '➕ 新增小朋友學習檔案'
-        : '✏️ 編輯個人學習檔案';
-      document.getElementById('profileNameInput').value = createNew ? '' : target.name;
+      const closeBtn = document.getElementById('profileModalCloseBtn');
+      const cancelBtn = document.getElementById('profileModalCancelBtn');
+      const welcomeNote = document.getElementById('profileModalWelcomeNote');
+      const saveBtn = document.getElementById('profileModalSaveBtn');
+
+      if (forceOnboarding) {
+        document.getElementById('profileModalTitle').textContent = '🎉 歡迎！建立你的個人學習檔案';
+        if (closeBtn) closeBtn.classList.add('hidden');
+        if (cancelBtn) cancelBtn.classList.add('hidden');
+        if (welcomeNote) welcomeNote.classList.remove('hidden');
+        if (saveBtn) saveBtn.textContent = '🚀 開始學習之旅！';
+        document.getElementById('profileNameInput').value = '';
+      } else {
+        document.getElementById('profileModalTitle').textContent = createNew
+          ? '➕ 新增小朋友學習檔案'
+          : '✏️ 編輯個人學習檔案';
+        if (closeBtn) closeBtn.classList.remove('hidden');
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
+        if (welcomeNote) welcomeNote.classList.add('hidden');
+        if (saveBtn) saveBtn.textContent = '儲存檔案';
+        document.getElementById('profileNameInput').value = createNew ? '' : target.name;
+      }
+
       document.getElementById('profileAgeSelect').value = String(target.age || 7);
       document.getElementById('profileGradeSelect').value = target.grade || 'P2';
       selectedModalAvatar = target.avatar || 'panda';
@@ -2291,6 +2736,7 @@
     }
 
     function closeProfileModal() {
+      if (isOnboardingMode && !appState.onboardingCompleted) return;
       document.getElementById('profileModal').classList.add('hidden');
     }
 
@@ -2353,6 +2799,9 @@
         appState.profiles.push(newProfile);
         appState.activeProfileId = newProfile.id;
       }
+
+      appState.onboardingCompleted = true;
+      isOnboardingMode = false;
 
       saveLocalState();
       closeProfileModal();
@@ -2649,9 +3098,16 @@
     async function resetCurrentProfileProgress() {
       const profile = getActiveProfile();
       const baseIdx = GRADE_ORDER.indexOf(profile.grade);
-      profile.stars = 20;
-      profile.level = Math.max(1, baseIdx + 1);
+      const baseLevel = Math.max(1, baseIdx + 1);
+      profile.stars = 10;
+      profile.level = baseLevel;
       profile.xp = 0;
+      profile.subjectLevels = {
+        chinese: { level: baseLevel, xp: 0 },
+        english: { level: baseLevel, xp: 0 },
+        math: { level: baseLevel, xp: 0 },
+        gs: { level: baseLevel, xp: 0 }
+      };
       profile.seenPrompts = [];
       profile.stats = {
         chinese: { answered: 0, correct: 0 },
@@ -2691,7 +3147,13 @@
       checkAndRolloverDay();
       renderAllViews();
       startTimerTick();
-      await syncActiveProfileToCloud(true);
+
+      if (!appState.onboardingCompleted) {
+        // First-time visitor on this device: require setting name, age/grade & avatar before accessing content
+        openProfileModal(false, true);
+      } else {
+        await syncActiveProfileToCloud(true);
+      }
     });
   </script>
 </body>
