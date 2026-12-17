@@ -2411,12 +2411,13 @@
 
       const overallAcc = totalAns > 0 ? Math.round((totalCor / totalAns) * 100) : 0;
       document.getElementById('statTotalAnswered').textContent = totalAns;
-      document.getElementById('statAccuracy').textContent = totalAns > 0 ? `${overallAcc}%` : '—';
+      document.getElementById('statAccuracy').textContent = `${overallAcc}%`;
       document.getElementById('statLevel').textContent = `Lv.${profile.level}`;
 
-      // Find weakest subject among core 4
+      // Find weakest subject among core 4 (only flag subjects below 90%, otherwise suggest unattempted subjects)
       let weakestName = '暫無資料';
-      let lowestAcc = 101;
+      let lowestAcc = 90;
+      const unattemptedSubs = [];
       ['chinese', 'english', 'math', 'gs'].forEach((k) => {
         const item = profile.stats[k] || { answered: 0, correct: 0 };
         if (item.answered > 0) {
@@ -2425,8 +2426,15 @@
             lowestAcc = acc;
             weakestName = `${SUBJECTS[k].name} (${acc}%)`;
           }
+        } else {
+          unattemptedSubs.push(SUBJECTS[k].name);
         }
       });
+      if (weakestName === '暫無資料' && totalAns > 0) {
+        weakestName = unattemptedSubs.length > 0
+          ? `可挑戰：${unattemptedSubs[0]}`
+          : '表現優異！🎉';
+      }
       document.getElementById('statWeakest').textContent = weakestName;
 
       // Subject mastery bars
@@ -2443,21 +2451,24 @@
             <span class="${sub.textAccent}">${item.answered > 0 ? `${acc}% (${item.correct}/${item.answered})` : '尚未作答'}</span>
           </div>
           <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r ${sub.gradient} rounded-full" style="width:${item.answered > 0 ? acc : 0}%"></div>
+            <div class="h-full bg-gradient-to-r ${sub.gradient} rounded-full transition-all" style="width:${acc}%"></div>
           </div>
         `;
         masteryList.appendChild(row);
       });
 
-      // Weak topics
+      // Weak topics (only show topics with accuracy < 80%)
       const weakTopicsEl = document.getElementById('weakTopicsList');
-      const topicsArr = Object.values(profile.topicStats || {})
+      const allAttemptedTopics = Object.values(profile.topicStats || {})
         .filter((t) => t.answered > 0)
         .map((t) => ({ ...t, acc: Math.round((t.correct / t.answered) * 100) }))
         .sort((a, b) => a.acc - b.acc);
+      const topicsArr = allAttemptedTopics.filter((t) => t.acc < 80);
 
-      if (topicsArr.length === 0) {
+      if (allAttemptedTopics.length === 0) {
         weakTopicsEl.innerHTML = '<p class="text-slate-500">完成幾題練習後，系統會自動列出需要加強的課題。</p>';
+      } else if (topicsArr.length === 0) {
+        weakTopicsEl.innerHTML = `<p class="text-emerald-700 font-bold">🎉 太棒了！你已作答的課題正確率均達 80% 以上，暫時沒有明顯弱項！${unattemptedSubs.length > 0 ? `建議下一步挑戰未練習的科目：${unattemptedSubs.join('、')}。` : '繼續保持並挑戰更高難度！'}</p>`;
       } else {
         weakTopicsEl.innerHTML = topicsArr.slice(0, 4).map((t) => `
           <div class="flex items-center justify-between bg-white px-3.5 py-2 rounded-xl border border-rose-100">
@@ -2469,11 +2480,14 @@
         `).join('');
       }
 
-      // Improvement tips
+      // Improvement tips (prioritize weak subjects, or unattempted subjects if current ones are mastered)
       const tipsEl = document.getElementById('improvementTipsList');
+      const unattemptedSubIds = ['chinese', 'english', 'math', 'gs'].filter(
+        (k) => (profile.stats[k]?.answered || 0) === 0
+      );
       const focusSubjects = topicsArr.length > 0
         ? Array.from(new Set(topicsArr.slice(0, 2).map((t) => t.subject)))
-        : ['chinese', 'english', 'math', 'gs'];
+        : (unattemptedSubIds.length > 0 ? unattemptedSubIds.slice(0, 2) : ['chinese', 'english', 'math', 'gs']);
 
       tipsEl.innerHTML = focusSubjects.map((subId) => {
         const sub = SUBJECTS[subId];
