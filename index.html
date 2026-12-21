@@ -573,8 +573,8 @@
     };
     const SHARED_POOL_ROOT = 'hk_kids_shared_pool';
     const QUESTIONS_PER_ROUND = 20;
-
-    const STORAGE_KEY = 'hk_kids_learning_v5_builtin_cloud';
+    const INACTIVE_USER_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+    const LEADERBOARD_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
     const DEFAULT_PIN = '1234';
 
     const GRADE_ORDER = ['K3', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
@@ -1433,8 +1433,58 @@
         if (!data || typeof data !== 'object') {
           return { ok: true, users: [], message: '內建共用資料庫已連線，暫時未有其他學習者紀錄。' };
         }
-        const users = Object.values(data).filter((u) => u && u.name);
-        return { ok: true, users, message: `已成功讀取 ${users.length} 位共用學習者紀錄。` };
+
+        const now = Date.now();
+        const activeUsers = [];
+        const staleEntries = [];
+
+        Object.entries(data).forEach(([key, u]) => {
+          if (!u || !u.name) return;
+          const userKey = encodeURIComponent(u.id || key);
+          const lastActiveAt = Number(u.updatedAt || 0);
+          const isStale = lastActiveAt > 0 && (now - lastActiveAt) > INACTIVE_USER_MAX_AGE_MS;
+
+          if (isStale) {
+            staleEntries.push({ key, userKey, name: u.name });
+          } else {
+            activeUsers.push(u);
+          }
+        });
+
+        let prunedCount = 0;
+        const shouldPruneNow =
+          staleEntries.length > 0 &&
+          (now - Number(appState.cloud?.lastCleanupAt || 0)) >= LEADERBOARD_CLEANUP_INTERVAL_MS;
+
+        if (shouldPruneNow) {
+          appState.cloud.lastCleanupAt = now;
+          saveLocalState();
+
+          const deleteResults = await Promise.allSettled(
+            staleEntries.map((entry) =>
+              fetch(`${dbUrl}/${SHARED_POOL_ROOT}/users/${entry.userKey}.json`, {
+                method: 'DELETE'
+              })
+            )
+          );
+
+          deleteResults.forEach((r, idx) => {
+            if (r.status === 'fulfilled' && r.value.ok) {
+              prunedCount += 1;
+            } else {
+              activeUsers.push(data[staleEntries[idx].key]);
+            }
+          });
+        } else if (staleEntries.length > 0) {
+          staleEntries.forEach((entry) => activeUsers.push(data[entry.key]));
+        }
+
+        const prunedNote = prunedCount > 0 ? `（已自動清理 ${prunedCount} 位超過 90 天未活躍用戶）` : '';
+        return {
+          ok: true,
+          users: activeUsers,
+          message: `已成功讀取 ${activeUsers.length} 位共用學習者紀錄${prunedNote}。`
+        };
       } catch (err) {
         return { ok: false, users: [], message: `無法讀取共用資料庫：${err.message}` };
       }
