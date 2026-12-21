@@ -344,6 +344,9 @@
 
         <div id="communityStatusNotice" class="rounded-2xl p-3.5 text-xs sm:text-sm bg-blue-50 border border-blue-200 text-blue-800"></div>
 
+        <!-- Personal Progress Badge Showcase -->
+        <div id="myProgressBadgesCard" class="bg-gradient-to-br from-amber-50 via-yellow-50/60 to-indigo-50/60 border border-amber-200/80 rounded-2xl p-4 space-y-2.5"></div>
+
         <div id="communityLeaderboardList" class="space-y-3"></div>
       </div>
     </section>
@@ -697,6 +700,45 @@
     ];
     const XP_PER_LEVEL = 250;
     const MIN_ACCURACY_TO_LEVEL_UP = 0.7;
+
+    const PROGRESS_BADGES = [
+      { id: 'first_step', emoji: '🌱', name: '學習起步', desc: '累計作答 10 題', check: (m) => m.totalAns >= 10 },
+      { id: 'diligent_50', emoji: '🔥', name: '勤奮小將', desc: '累計作答 50 題', check: (m) => m.totalAns >= 50 },
+      { id: 'scholar_150', emoji: '📚', name: '博學之星', desc: '累計作答 150 題', check: (m) => m.totalAns >= 150 },
+      { id: 'all_rounder', emoji: '🌈', name: '全能小博士', desc: '四科各答滿 10 題', check: (m) => m.coreAllTen },
+      { id: 'accuracy_master', emoji: '🎯', name: '神準射手', desc: '答 20 題以上且正確率 ≥85%', check: (m) => m.totalAns >= 20 && m.overallAcc >= 85 },
+      { id: 'chi_master', emoji: '📖', name: '中文小達人', desc: '中文答 20 題且正確率 ≥80%', check: (m) => m.subStats.chinese.answered >= 20 && m.subStats.chinese.acc >= 80 },
+      { id: 'eng_master', emoji: '🔤', name: '英文小達人', desc: '英文答 20 題且正確率 ≥80%', check: (m) => m.subStats.english.answered >= 20 && m.subStats.english.acc >= 80 },
+      { id: 'math_master', emoji: '🔢', name: '數學小達人', desc: '數學答 20 題且正確率 ≥80%', check: (m) => m.subStats.math.answered >= 20 && m.subStats.math.acc >= 80 },
+      { id: 'gs_master', emoji: '🌏', name: '常識小達人', desc: '常識答 20 題且正確率 ≥80%', check: (m) => m.subStats.gs.answered >= 20 && m.subStats.gs.acc >= 80 },
+      { id: 'star_collector', emoji: '⭐', name: '摘星達人', desc: '持有 100 顆星星或以上', check: (m) => m.stars >= 100 }
+    ];
+
+    function computeEarnedProgressBadges(user) {
+      const stats = user?.stats || {};
+      let totalAns = 0;
+      let totalCor = 0;
+      const subStats = {};
+      ['chinese', 'english', 'math', 'gs'].forEach((k) => {
+        const answered = stats[k]?.answered || 0;
+        const correct = stats[k]?.correct || 0;
+        totalAns += answered;
+        totalCor += correct;
+        subStats[k] = {
+          answered,
+          correct,
+          acc: answered > 0 ? Math.round((correct / answered) * 100) : 0
+        };
+      });
+      const metrics = {
+        totalAns,
+        overallAcc: totalAns > 0 ? Math.round((totalCor / totalAns) * 100) : 0,
+        coreAllTen: ['chinese', 'english', 'math', 'gs'].every((k) => subStats[k].answered >= 10),
+        stars: user?.stars || 0,
+        subStats
+      };
+      return PROGRESS_BADGES.filter((b) => b.check(metrics));
+    }
 
     const DEFAULT_VOUCHERS = [
       { id: 'v1', title: '自選健康小食 / 雪糕一次', cost: 50 },
@@ -2737,6 +2779,35 @@
     async function refreshCommunityLeaderboard(pushCurrentFirst = false) {
       const notice = document.getElementById('communityStatusNotice');
       const listEl = document.getElementById('communityLeaderboardList');
+      const myBadgesCard = document.getElementById('myProgressBadgesCard');
+
+      // Render current learner's progress badges overview so everyone sees what to unlock next
+      if (myBadgesCard) {
+        const me = getActiveProfile();
+        const myEarnedIds = new Set(computeEarnedProgressBadges(me).map((b) => b.id));
+        myBadgesCard.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-black text-slate-800 text-sm">🎖️ 我的成就進度徽章（${myEarnedIds.size} / ${PROGRESS_BADGES.length}）</h3>
+            <span class="text-xs font-bold text-indigo-700">達成條件自動解鎖並展示於學習榜！</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${PROGRESS_BADGES.map((b) => {
+              const unlocked = myEarnedIds.has(b.id);
+              return `
+                <div title="${escapeAttr(b.desc)}" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
+                  unlocked
+                    ? 'bg-white border-amber-300 text-slate-800 shadow-sm'
+                    : 'bg-slate-100/80 border-slate-200 text-slate-400 grayscale opacity-75'
+                }">
+                  <span>${b.emoji}</span>
+                  <span>${escapeHtml(b.name)}</span>
+                  <span class="text-[10px] font-semibold ${unlocked ? 'text-emerald-600' : 'text-slate-400'}">(${escapeHtml(b.desc)})</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
 
       if (!getBuiltInFirebaseUrl()) {
         notice.className = 'rounded-2xl p-3.5 text-xs sm:text-sm bg-amber-50 border border-amber-200 text-amber-900';
@@ -2781,12 +2852,13 @@
         const acc = ans > 0 ? `${Math.round((cor / ans) * 100)}%` : '—';
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
         const userBadge = STICKERS.find((s) => s.id === u.equippedSticker);
+        const progressBadges = computeEarnedProgressBadges(u);
 
         return `
           <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <span class="text-xl font-black w-8 text-center">${medal}</span>
-              <span class="text-3xl">${char.emoji}</span>
+            <div class="flex items-start sm:items-center gap-3">
+              <span class="text-xl font-black w-8 text-center shrink-0">${medal}</span>
+              <span class="text-3xl shrink-0">${char.emoji}</span>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-black text-slate-800">${escapeHtml(u.name)}</span>
@@ -2795,10 +2867,17 @@
                   <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Lv.${u.level || 1}（${eff.grade}）</span>
                   ${eff.exceedsAge ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">🚀 超齡進階</span>' : ''}
                 </div>
-                <p class="text-xs text-slate-500 mt-0.5">累計作答 ${ans} 題 · 正確率 ${acc}</p>
+                <p class="text-xs text-slate-500 mt-0.5">累計作答 ${ans} 題 · 正確率 ${acc} · 成就徽章 ${progressBadges.length}/${PROGRESS_BADGES.length}</p>
+                ${
+                  progressBadges.length > 0
+                    ? `<div class="flex flex-wrap gap-1.5 mt-2">
+                        ${progressBadges.map((b) => `<span title="${escapeAttr(b.desc)}" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">${b.emoji} ${escapeHtml(b.name)}</span>`).join('')}
+                      </div>`
+                    : ''
+                }
               </div>
             </div>
-            <div class="text-right">
+            <div class="text-right shrink-0">
               <span class="px-3.5 py-1.5 rounded-2xl bg-amber-100 text-amber-900 font-black text-sm">⭐ ${u.stars || 0}</span>
             </div>
           </div>
