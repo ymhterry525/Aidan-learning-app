@@ -701,163 +701,20 @@
     const XP_PER_LEVEL = 250;
     const MIN_ACCURACY_TO_LEVEL_UP = 0.7;
 
-    const BADGE_TIERS = [
-      { tier: 0, key: 'locked', name: '未解鎖', short: '未解鎖', pillClass: 'bg-slate-100 text-slate-400 border-slate-200', borderClass: 'border-slate-200' },
-      { tier: 1, key: 'bronze', name: '青銅小將', short: '青銅', pillClass: 'bg-amber-100/90 text-amber-900 border-amber-300', borderClass: 'border-amber-300' },
-      { tier: 2, key: 'silver', name: '白銀學霸', short: '白銀', pillClass: 'bg-slate-200 text-slate-800 border-slate-400', borderClass: 'border-slate-400' },
-      { tier: 3, key: 'gold', name: '黃金達人', short: '黃金', pillClass: 'bg-yellow-200 text-yellow-950 border-yellow-400', borderClass: 'border-yellow-400' },
-      { tier: 4, key: 'platinum', name: '鉑金狀元', short: '鉑金', pillClass: 'bg-cyan-100 text-cyan-900 border-cyan-400', borderClass: 'border-cyan-400' },
-      { tier: 5, key: 'diamond', name: '鑽石博士', short: '鑽石', pillClass: 'bg-gradient-to-r from-indigo-100 via-purple-100 to-pink-100 text-indigo-950 border-purple-400', borderClass: 'border-purple-400' }
-    ];
-
     const PROGRESS_BADGES = [
-      {
-        id: 'diligence',
-        emoji: '🔥',
-        name: '勤奮小將',
-        levels: [
-          { tier: 1, label: '答 10 題', check: (m) => m.totalAns >= 10 },
-          { tier: 2, label: '答 40 題', check: (m) => m.totalAns >= 40 },
-          { tier: 3, label: '答 100 題', check: (m) => m.totalAns >= 100 },
-          { tier: 4, label: '答 220 題', check: (m) => m.totalAns >= 220 },
-          { tier: 5, label: '答 400 題', check: (m) => m.totalAns >= 400 }
-        ]
-      },
-      {
-        id: 'accuracy',
-        emoji: '🎯',
-        name: '神準射手',
-        levels: [
-          { tier: 1, label: '20題·≥70%', check: (m) => m.totalAns >= 20 && m.overallAcc >= 70 },
-          { tier: 2, label: '40題·≥78%', check: (m) => m.totalAns >= 40 && m.overallAcc >= 78 },
-          { tier: 3, label: '80題·≥85%', check: (m) => m.totalAns >= 80 && m.overallAcc >= 85 },
-          { tier: 4, label: '150題·≥90%', check: (m) => m.totalAns >= 150 && m.overallAcc >= 90 },
-          { tier: 5, label: '250題·≥95%', check: (m) => m.totalAns >= 250 && m.overallAcc >= 95 }
-        ]
-      },
-      {
-        id: 'all_rounder',
-        emoji: '🌈',
-        name: '全能小博士',
-        levels: [
-          { tier: 1, label: '四科各10題', check: (m) => m.coreMin >= 10 },
-          { tier: 2, label: '四科各25題', check: (m) => m.coreMin >= 25 },
-          { tier: 3, label: '四科各50題', check: (m) => m.coreMin >= 50 },
-          { tier: 4, label: '四科各90題', check: (m) => m.coreMin >= 90 },
-          { tier: 5, label: '四科各150題', check: (m) => m.coreMin >= 150 }
-        ]
-      },
-      {
-        id: 'chi_master',
-        emoji: '📖',
-        name: '中文小達人',
-        levels: [
-          { tier: 1, label: '15題·≥70%', check: (m) => m.subStats.chinese.answered >= 15 && m.subStats.chinese.acc >= 70 },
-          { tier: 2, label: '35題·≥78%', check: (m) => m.subStats.chinese.answered >= 35 && m.subStats.chinese.acc >= 78 },
-          { tier: 3, label: '70題·≥85%', check: (m) => m.subStats.chinese.answered >= 70 && m.subStats.chinese.acc >= 85 },
-          { tier: 4, label: '120題·≥90%', check: (m) => m.subStats.chinese.answered >= 120 && m.subStats.chinese.acc >= 90 },
-          { tier: 5, label: '200題·≥95%', check: (m) => m.subStats.chinese.answered >= 200 && m.subStats.chinese.acc >= 95 }
-        ]
-      },
-      {
-        id: 'eng_master',
-        emoji: '🔤',
-        name: '英文小達人',
-        levels: [
-          { tier: 1, label: '15題·≥70%', check: (m) => m.subStats.english.answered >= 15 && m.subStats.english.acc >= 70 },
-          { tier: 2, label: '35題·≥78%', check: (m) => m.subStats.english.answered >= 35 && m.subStats.english.acc >= 78 },
-          { tier: 3, label: '70題·≥85%', check: (m) => m.subStats.english.answered >= 70 && m.subStats.english.acc >= 85 },
-          { tier: 4, label: '120題·≥90%', check: (m) => m.subStats.english.answered >= 120 && m.subStats.english.acc >= 90 },
-          { tier: 5, label: '200題·≥95%', check: (m) => m.subStats.english.answered >= 200 && m.subStats.english.acc >= 95 }
-        ]
-      },
-      {
-        id: 'math_master',
-        emoji: '🔢',
-        name: '數學小達人',
-        levels: [
-          { tier: 1, label: '15題·≥70%', check: (m) => m.subStats.math.answered >= 15 && m.subStats.math.acc >= 70 },
-          { tier: 2, label: '35題·≥78%', check: (m) => m.subStats.math.answered >= 35 && m.subStats.math.acc >= 78 },
-          { tier: 3, label: '70題·≥85%', check: (m) => m.subStats.math.answered >= 70 && m.subStats.math.acc >= 85 },
-          { tier: 4, label: '120題·≥90%', check: (m) => m.subStats.math.answered >= 120 && m.subStats.math.acc >= 90 },
-          { tier: 5, label: '200題·≥95%', check: (m) => m.subStats.math.answered >= 200 && m.subStats.math.acc >= 95 }
-        ]
-      },
-      {
-        id: 'gs_master',
-        emoji: '🌏',
-        name: '常識小達人',
-        levels: [
-          { tier: 1, label: '15題·≥70%', check: (m) => m.subStats.gs.answered >= 15 && m.subStats.gs.acc >= 70 },
-          { tier: 2, label: '35題·≥78%', check: (m) => m.subStats.gs.answered >= 35 && m.subStats.gs.acc >= 78 },
-          { tier: 3, label: '70題·≥85%', check: (m) => m.subStats.gs.answered >= 70 && m.subStats.gs.acc >= 85 },
-          { tier: 4, label: '120題·≥90%', check: (m) => m.subStats.gs.answered >= 120 && m.subStats.gs.acc >= 90 },
-          { tier: 5, label: '200題·≥95%', check: (m) => m.subStats.gs.answered >= 200 && m.subStats.gs.acc >= 95 }
-        ]
-      },
-      {
-        id: 'star_collector',
-        emoji: '⭐',
-        name: '摘星達人',
-        levels: [
-          { tier: 1, label: '25 ⭐', check: (m) => m.stars >= 25 },
-          { tier: 2, label: '75 ⭐', check: (m) => m.stars >= 75 },
-          { tier: 3, label: '160 ⭐', check: (m) => m.stars >= 160 },
-          { tier: 4, label: '300 ⭐', check: (m) => m.stars >= 300 },
-          { tier: 5, label: '500 ⭐', check: (m) => m.stars >= 500 }
-        ]
-      },
-      {
-        id: 'level_climber',
-        emoji: '🚀',
-        name: '進階先鋒',
-        levels: [
-          { tier: 1, label: 'Lv.2', check: (m) => m.level >= 2 },
-          { tier: 2, label: 'Lv.4', check: (m) => m.level >= 4 },
-          { tier: 3, label: 'Lv.6', check: (m) => m.level >= 6 },
-          { tier: 4, label: 'Lv.8', check: (m) => m.level >= 8 },
-          { tier: 5, label: 'Lv.10', check: (m) => m.level >= 10 }
-        ]
-      },
-      {
-        id: 'sticker_curator',
-        emoji: '🏅',
-        name: '徽章收藏家',
-        levels: [
-          { tier: 1, label: '2 款貼紙', check: (m) => m.stickersCount >= 2 },
-          { tier: 2, label: '6 款貼紙', check: (m) => m.stickersCount >= 6 },
-          { tier: 3, label: '12 款貼紙', check: (m) => m.stickersCount >= 12 },
-          { tier: 4, label: '18 款貼紙', check: (m) => m.stickersCount >= 18 },
-          { tier: 5, label: '24 款貼紙', check: (m) => m.stickersCount >= 24 }
-        ]
-      },
-      {
-        id: 'combo_challenger',
-        emoji: '🧩',
-        name: '綜合大挑戰',
-        levels: [
-          { tier: 1, label: '綜合10題', check: (m) => m.allModeAns >= 10 },
-          { tier: 2, label: '綜合25題', check: (m) => m.allModeAns >= 25 },
-          { tier: 3, label: '綜合50題', check: (m) => m.allModeAns >= 50 },
-          { tier: 4, label: '綜合90題', check: (m) => m.allModeAns >= 90 },
-          { tier: 5, label: '綜合140題', check: (m) => m.allModeAns >= 140 }
-        ]
-      },
-      {
-        id: 'topic_explorer',
-        emoji: '🧭',
-        name: '課題探險家',
-        levels: [
-          { tier: 1, label: '4 個課題', check: (m) => m.topicsCount >= 4 },
-          { tier: 2, label: '8 個課題', check: (m) => m.topicsCount >= 8 },
-          { tier: 3, label: '14 個課題', check: (m) => m.topicsCount >= 14 },
-          { tier: 4, label: '22 個課題', check: (m) => m.topicsCount >= 22 },
-          { tier: 5, label: '30 個課題', check: (m) => m.topicsCount >= 30 }
-        ]
-      }
+      { id: 'first_step', emoji: '🌱', name: '學習起步', desc: '累計作答 10 題', check: (m) => m.totalAns >= 10 },
+      { id: 'diligent_50', emoji: '🔥', name: '勤奮小將', desc: '累計作答 50 題', check: (m) => m.totalAns >= 50 },
+      { id: 'scholar_150', emoji: '📚', name: '博學之星', desc: '累計作答 150 題', check: (m) => m.totalAns >= 150 },
+      { id: 'all_rounder', emoji: '🌈', name: '全能小博士', desc: '四科各答滿 10 題', check: (m) => m.coreAllTen },
+      { id: 'accuracy_master', emoji: '🎯', name: '神準射手', desc: '答 20 題以上且正確率 ≥85%', check: (m) => m.totalAns >= 20 && m.overallAcc >= 85 },
+      { id: 'chi_master', emoji: '📖', name: '中文小達人', desc: '中文答 20 題且正確率 ≥80%', check: (m) => m.subStats.chinese.answered >= 20 && m.subStats.chinese.acc >= 80 },
+      { id: 'eng_master', emoji: '🔤', name: '英文小達人', desc: '英文答 20 題且正確率 ≥80%', check: (m) => m.subStats.english.answered >= 20 && m.subStats.english.acc >= 80 },
+      { id: 'math_master', emoji: '🔢', name: '數學小達人', desc: '數學答 20 題且正確率 ≥80%', check: (m) => m.subStats.math.answered >= 20 && m.subStats.math.acc >= 80 },
+      { id: 'gs_master', emoji: '🌏', name: '常識小達人', desc: '常識答 20 題且正確率 ≥80%', check: (m) => m.subStats.gs.answered >= 20 && m.subStats.gs.acc >= 80 },
+      { id: 'star_collector', emoji: '⭐', name: '摘星達人', desc: '持有 100 顆星星或以上', check: (m) => m.stars >= 100 }
     ];
 
-    function evaluateProgressBadges(user) {
+    function computeEarnedProgressBadges(user) {
       const stats = user?.stats || {};
       let totalAns = 0;
       let totalCor = 0;
@@ -876,36 +733,11 @@
       const metrics = {
         totalAns,
         overallAcc: totalAns > 0 ? Math.round((totalCor / totalAns) * 100) : 0,
-        coreMin: Math.min(...['chinese', 'english', 'math', 'gs'].map((k) => subStats[k].answered)),
+        coreAllTen: ['chinese', 'english', 'math', 'gs'].every((k) => subStats[k].answered >= 10),
         stars: user?.stars || 0,
-        level: user?.level || 1,
-        stickersCount: Array.isArray(user?.unlockedStickers) ? user.unlockedStickers.length : 0,
-        allModeAns: stats.all?.answered || 0,
-        topicsCount: Object.keys(user?.topicStats || {}).length,
         subStats
       };
-
-      return PROGRESS_BADGES.map((b) => {
-        let tier = 0;
-        for (const lvl of b.levels) {
-          if (lvl.check(metrics)) tier = lvl.tier;
-        }
-        const currentLvl = b.levels.find((l) => l.tier === tier) || null;
-        const nextLvl = b.levels.find((l) => l.tier === tier + 1) || null;
-        const tierInfo = BADGE_TIERS[tier] || BADGE_TIERS[0];
-        const nextTierInfo = nextLvl ? BADGE_TIERS[nextLvl.tier] : null;
-        return {
-          ...b,
-          tier,
-          tierInfo,
-          currentLabel: currentLvl ? currentLvl.label : '未解鎖',
-          nextLabel: nextLvl ? `${nextTierInfo.short}：${nextLvl.label}` : '已達最高鑽石級！'
-        };
-      });
-    }
-
-    function computeEarnedProgressBadges(user) {
-      return evaluateProgressBadges(user).filter((b) => b.tier > 0);
+      return PROGRESS_BADGES.filter((b) => b.check(metrics));
     }
 
     const DEFAULT_VOUCHERS = [
@@ -2999,37 +2831,27 @@
       const listEl = document.getElementById('communityLeaderboardList');
       const myBadgesCard = document.getElementById('myProgressBadgesCard');
 
-      // Render current learner's 5-tier progress badges overview so everyone sees what to unlock next
+      // Render current learner's progress badges overview so everyone sees what to unlock next
       if (myBadgesCard) {
         const me = getActiveProfile();
-        const evaluated = evaluateProgressBadges(me);
-        const unlockedCount = evaluated.filter((b) => b.tier > 0).length;
-        const totalTiersEarned = evaluated.reduce((sum, b) => sum + b.tier, 0);
-        const maxTiers = evaluated.length * 5;
+        const myEarnedIds = new Set(computeEarnedProgressBadges(me).map((b) => b.id));
         myBadgesCard.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-black text-slate-800 text-sm">🎖️ 我的成就進度徽章（${unlockedCount}/${evaluated.length} 款 · ${totalTiersEarned}/${maxTiers} 階）</h3>
-            <span class="text-xs font-bold text-indigo-700">青銅 → 白銀 → 黃金 → 鉑金 → 鑽石，自動升級！</span>
+            <h3 class="font-black text-slate-800 text-sm">🎖️ 我的成就進度徽章（${myEarnedIds.size} / ${PROGRESS_BADGES.length}）</h3>
+            <span class="text-xs font-bold text-indigo-700">達成條件自動解鎖並展示於學習榜！</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            ${evaluated.map((b) => {
-              const unlocked = b.tier > 0;
+          <div class="flex flex-wrap gap-2">
+            ${PROGRESS_BADGES.map((b) => {
+              const unlocked = myEarnedIds.has(b.id);
               return `
-                <div class="px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                <div title="${escapeAttr(b.desc)}" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
                   unlocked
-                    ? `bg-white ${b.tierInfo.borderClass} text-slate-800 shadow-sm`
-                    : 'bg-slate-100/80 border-slate-200 text-slate-400 opacity-75'
+                    ? 'bg-white border-amber-300 text-slate-800 shadow-sm'
+                    : 'bg-slate-100/80 border-slate-200 text-slate-400 grayscale opacity-75'
                 }">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-lg shrink-0 ${unlocked ? '' : 'grayscale'}">${b.emoji}</span>
-                    <div class="min-w-0">
-                      <div class="font-black truncate">${escapeHtml(b.name)}</div>
-                      <div class="text-[10px] text-slate-500 truncate">${escapeHtml(b.nextLabel)}</div>
-                    </div>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black border shrink-0 ${b.tierInfo.pillClass}">
-                    ${b.tier > 0 ? `Lv.${b.tier} ${b.tierInfo.short}` : '未解鎖'}
-                  </span>
+                  <span>${b.emoji}</span>
+                  <span>${escapeHtml(b.name)}</span>
+                  <span class="text-[10px] font-semibold ${unlocked ? 'text-emerald-600' : 'text-slate-400'}">(${escapeHtml(b.desc)})</span>
                 </div>
               `;
             }).join('')}
@@ -3081,7 +2903,6 @@
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
         const userBadge = STICKERS.find((s) => s.id === u.equippedSticker);
         const progressBadges = computeEarnedProgressBadges(u);
-        const totalTiers = progressBadges.reduce((sum, b) => sum + b.tier, 0);
 
         return `
           <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -3096,11 +2917,11 @@
                   <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Lv.${u.level || 1}（${eff.grade}）</span>
                   ${eff.exceedsAge ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">🚀 超齡進階</span>' : ''}
                 </div>
-                <p class="text-xs text-slate-500 mt-0.5">累計作答 ${ans} 題 · 正確率 ${acc} · 成就徽章 ${progressBadges.length}/${PROGRESS_BADGES.length}（${totalTiers} 階）</p>
+                <p class="text-xs text-slate-500 mt-0.5">累計作答 ${ans} 題 · 正確率 ${acc} · 成就徽章 ${progressBadges.length}/${PROGRESS_BADGES.length}</p>
                 ${
                   progressBadges.length > 0
                     ? `<div class="flex flex-wrap gap-1.5 mt-2">
-                        ${progressBadges.map((b) => `<span title="${escapeAttr(`${b.name} · ${b.tierInfo.name} (${b.nextLabel})`)}" class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${b.tierInfo.pillClass}">${b.emoji} ${escapeHtml(b.name)} · ${b.tierInfo.short}</span>`).join('')}
+                        ${progressBadges.map((b) => `<span title="${escapeAttr(b.desc)}" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">${b.emoji} ${escapeHtml(b.name)}</span>`).join('')}
                       </div>`
                     : ''
                 }
