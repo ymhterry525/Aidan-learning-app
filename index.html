@@ -1135,6 +1135,7 @@
           gs: { level: baseLevel, xp: 0 }
         },
         unlockedStickers: ['star_ferry'],
+        equippedSticker: 'star_ferry',
         vouchers: JSON.parse(JSON.stringify(DEFAULT_VOUCHERS)),
         redemptions: [],
         seenPrompts: [],
@@ -2388,14 +2389,19 @@
       const profile = getActiveProfile();
       const char = getCharacterById(profile.avatar);
       const effectiveInfo = getEffectiveGradeInfo(profile);
+      const equippedObj = STICKERS.find((s) => s.id === (profile.equippedSticker || profile.unlockedStickers?.[0]));
 
       const banner = document.getElementById('learnerStatusBanner');
       banner.innerHTML = `
         <div class="flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-indigo-100 flex items-center justify-center text-3xl shrink-0">${char.emoji}</div>
+          <div class="relative w-12 h-12 rounded-2xl bg-indigo-100 flex items-center justify-center text-3xl shrink-0">
+            ${char.emoji}
+            ${equippedObj ? `<span title="已佩戴徽章：${escapeAttr(equippedObj.name)}" class="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-white shadow border border-amber-200 flex items-center justify-center text-sm">${equippedObj.emoji}</span>` : ''}
+          </div>
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-black text-slate-800 text-base sm:text-lg">你好，${escapeHtml(profile.name)}！</span>
+              ${equippedObj ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">${equippedObj.emoji} ${escapeHtml(equippedObj.name)}</span>` : ''}
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">${profile.age} 歲 · 原就讀 ${profile.grade}</span>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Lv.${profile.level}（經驗 ${profile.xp}/100）</span>
               ${
@@ -2650,17 +2656,24 @@
       sGrid.innerHTML = '';
       STICKERS.forEach((st) => {
         const unlocked = profile.unlockedStickers.includes(st.id);
+        const isEquipped = unlocked && (profile.equippedSticker || profile.unlockedStickers[0]) === st.id;
         const canAfford = profile.stars >= st.cost;
         const card = document.createElement('div');
         card.className = `rounded-2xl p-4 border text-center flex flex-col items-center justify-between gap-2 ${
-          unlocked ? 'bg-emerald-50/80 border-emerald-200' : 'bg-slate-50 border-slate-200'
+          isEquipped
+            ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-200'
+            : unlocked
+              ? 'bg-emerald-50/80 border-emerald-200'
+              : 'bg-slate-50 border-slate-200'
         }`;
         card.innerHTML = `
           <div class="text-4xl ${unlocked ? '' : 'grayscale opacity-45'}">${st.emoji}</div>
           <div class="font-bold text-xs sm:text-sm text-slate-800">${st.name}</div>
           ${
             unlocked
-              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-200 text-emerald-900">✓ 已解鎖</span>'
+              ? isEquipped
+                ? '<span class="w-full py-1.5 rounded-xl text-xs font-black bg-amber-400 text-amber-950 shadow-sm">✨ 佩戴中</span>'
+                : `<button type="button" onclick="equipSticker('${st.id}')" class="w-full py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white pop-btn">佩戴徽章</button>`
               : `<button type="button" ${canAfford ? '' : 'disabled'} onclick="unlockSticker('${st.id}')" class="w-full py-1.5 rounded-xl text-xs font-bold ${
                   canAfford ? 'bg-indigo-600 hover:bg-indigo-700 text-white pop-btn' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                 }">解鎖 (${st.cost} ⭐)</button>`
@@ -2689,9 +2702,21 @@
 
       profile.stars -= st.cost;
       profile.unlockedStickers.push(st.id);
+      profile.equippedSticker = st.id;
       profile.redemptions.push({ label: `解鎖徽章：${st.name}`, cost: st.cost, time: Date.now() });
       saveLocalState();
       updateHeaderUI();
+      renderHome();
+      renderRewards();
+      syncActiveProfileToCloud(true);
+    }
+
+    function equipSticker(stickerId) {
+      const profile = getActiveProfile();
+      if (!profile.unlockedStickers.includes(stickerId)) return;
+      profile.equippedSticker = stickerId;
+      saveLocalState();
+      renderHome();
       renderRewards();
       syncActiveProfileToCloud(true);
     }
@@ -2755,6 +2780,7 @@
         }
         const acc = ans > 0 ? `${Math.round((cor / ans) * 100)}%` : '—';
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        const userBadge = STICKERS.find((s) => s.id === u.equippedSticker);
 
         return `
           <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -2764,6 +2790,7 @@
               <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-black text-slate-800">${escapeHtml(u.name)}</span>
+                  ${userBadge ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">${userBadge.emoji} ${escapeHtml(userBadge.name)}</span>` : ''}
                   <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${u.age || '?'}歲 · ${u.grade || 'P2'}</span>
                   <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Lv.${u.level || 1}（${eff.grade}）</span>
                   ${eff.exceedsAge ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">🚀 超齡進階</span>' : ''}
