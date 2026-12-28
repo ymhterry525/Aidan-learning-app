@@ -1555,6 +1555,14 @@
 
     let appState = loadAppState();
     let isOnboardingMode = false;
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        // Ignore storage quota or private-browsing errors
+      }
+    }
     let currentSubject = null;
     let quizQuestions = [];
     let currentQuestionIndex = 0;
