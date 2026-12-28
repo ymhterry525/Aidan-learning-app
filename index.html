@@ -54,6 +54,13 @@
     .option-card:hover:not(:disabled) {
       transform: translateX(4px);
     }
+    @keyframes bannerPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.08) rotate(-2deg); }
+    }
+    .topic-scene-anim {
+      animation: bannerPulse 2.8s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="p-3 sm:p-5 md:p-7">
@@ -77,7 +84,7 @@
             </span>
           </div>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            每回合 20 題不重複挑戰 · 個人化角色與超齡進階 · 內建 Firebase 自動雲端同步
+            每回合 8 題精簡挑戰 · 個人化角色與超齡進階 · 內建 Firebase 自動雲端同步
           </p>
         </div>
       </div>
@@ -142,12 +149,16 @@
           <div class="flex flex-wrap items-center gap-2.5">
             <span id="quizSubjectBadge" class="px-3.5 py-1.5 rounded-full text-sm font-black text-white bg-indigo-600">中文科</span>
             <span id="quizGradeBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">出題程度：P1</span>
-            <span id="quizProgressLabel" class="text-sm font-bold text-slate-500">第 1 / 20 題</span>
+            <span id="quizProgressLabel" class="text-sm font-bold text-slate-500">第 1 / 8 題</span>
+            <span id="streakBadge" class="hidden px-2.5 py-1 rounded-full text-xs font-black bg-orange-100 text-orange-700 border border-orange-300">🔥 連勝 x0</span>
             <span id="aiStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700">✨ 適齡不重複出題</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-slate-500">本回合得分：</span>
             <span id="quizSessionScore" class="px-3 py-1 rounded-xl bg-amber-100 text-amber-800 font-black text-sm">0 ⭐</span>
+            <button type="button" id="soundToggleBtn" onclick="toggleSoundEffects()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold pop-btn">
+              🔊 音效開
+            </button>
             <button type="button" onclick="exitQuizToMenu()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold pop-btn">
               返回選科
             </button>
@@ -155,22 +166,34 @@
         </div>
 
         <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
-          <div id="quizProgressBar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300" style="width: 5%"></div>
+          <div id="quizProgressBar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300" style="width: 12.5%"></div>
         </div>
 
         <div id="questionLoadingState" class="hidden py-12 text-center space-y-3">
           <div class="text-4xl animate-bounce">🤖✨</div>
-          <p id="loadingText" class="font-bold text-slate-700 text-base">正在準備 20 題全新不重複挑戰…</p>
+          <p id="loadingText" class="font-bold text-slate-700 text-base">正在準備 8 題全新不重複挑戰…</p>
           <p class="text-xs text-slate-400">結合 AI 即時出題與動態題庫，超齡程度會自動提升難度！</p>
         </div>
 
         <div id="questionContentState" class="space-y-5">
           <div class="bg-gradient-to-br from-slate-50 to-indigo-50/60 border border-indigo-100 rounded-2xl p-5 sm:p-6">
+            <div id="topicIllustrationBanner" class="mb-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-amber-500/10 to-pink-500/10 border border-indigo-100/90 px-4 py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span id="topicSceneEmojis" class="text-2xl sm:text-3xl topic-scene-anim shrink-0">📖✨🇭🇰</span>
+                <div class="min-w-0">
+                  <div id="topicSceneTitle" class="text-xs sm:text-sm font-black text-indigo-900 truncate">香港語文小劇場</div>
+                  <div id="topicSceneSubtitle" class="text-[11px] sm:text-xs text-slate-500 truncate">細心聆聽或閱讀題目，再揀選最佳答案</div>
+                </div>
+              </div>
+              <button type="button" id="readAloudBtn" onclick="speakCurrentQuestion()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs sm:text-sm font-black shadow-sm shrink-0 pop-btn">
+                🔊 朗讀題目
+              </button>
+            </div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span id="questionTopicTag" class="text-xs font-extrabold uppercase tracking-wider text-indigo-600 bg-white px-3 py-1 rounded-full shadow-sm">
                 課題：香港日常
               </span>
-            <span id="questionSubSubjectTag" class="text-xs sm:text-sm font-bold text-slate-500"></span>
+              <span id="questionSubSubjectTag" class="text-xs sm:text-sm font-bold text-slate-500"></span>
             </div>
             <h2 id="questionPrompt" class="text-xl sm:text-2xl font-extrabold text-slate-800 leading-relaxed mt-2"></h2>
           </div>
@@ -330,7 +353,7 @@
 
         <div class="space-y-3">
           <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">
-            <span>🏅</span><span>香港特色貼紙徽章簿（共 24 款）</span>
+            <span>🏅</span><span>香港特色貼紙徽章簿（共 36 款）</span>
           </h3>
           <div id="stickersGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></div>
         </div>
@@ -607,9 +630,7 @@
     // =========================================================================
     // 1. BUILT-IN FIREBASE SHARED DATABASE & CONSTANTS (AGES 5-12, K3-P6)
     // =========================================================================
-    // ▼▼▼ 把你的 Firebase Realtime Database 網址貼在下方引號內（部署到 GitHub 後全體訪客自動連線） ▼▼▼
     const BUILT_IN_FIREBASE_URL = 'https://aidan-learning-app-default-rtdb.asia-southeast1.firebasedatabase.app/';
-    // ▼▼▼ 香港免 VPN 預設 AI 設定（支援 openrouter / deepseek / custom / gemini，可於家長設定修改） ▼▼▼
     const BUILT_IN_AI_CONFIG = {
       provider: 'openrouter',
       apiKey: '',
@@ -617,7 +638,10 @@
       customEndpoint: ''
     };
     const SHARED_POOL_ROOT = 'hk_kids_shared_pool';
-    const QUESTIONS_PER_ROUND = 20;
+    const QUESTIONS_PER_ROUND = 8;
+    const STARS_PER_CORRECT = 1;
+    const XP_PER_CORRECT = 8;
+    const XP_PENALTY_WRONG = 5;
     const DEV_CONTROL_PASSWORD = '981727';
     const DEFAULT_PIN = '1234';
     const STORAGE_KEY = 'hk_kids_learning_v1';
@@ -714,37 +738,45 @@
     };
 
     const STICKERS = [
-      // Tier 1: Classic HK Icons
       { id: 'star_ferry', emoji: '⛴️', name: '百年天星小輪', cost: 10 },
       { id: 'ding_ding', emoji: '🚃', name: '香港叮叮電車', cost: 20 },
       { id: 'egg_tart', emoji: '🥧', name: '酥皮蛋撻達人', cost: 30 },
       { id: 'peak_tram', emoji: '🚋', name: '山頂纜車徽章', cost: 40 },
       { id: 'dim_sum', emoji: '🥟', name: '香港點心大師', cost: 50 },
       { id: 'milk_tea', emoji: '🧋', name: '絲襪奶茶小匠', cost: 60 },
-      // Tier 2: Nature & Landmarks
       { id: 'bauhinia', emoji: '🌺', name: '紫荊花之星', cost: 75 },
       { id: 'pink_dolphin', emoji: '🐬', name: '中華白海豚', cost: 90 },
       { id: 'big_buddha', emoji: '🪷', name: '天壇大佛之光', cost: 105 },
       { id: 'mtr_express', emoji: '🚄', name: '港鐵小車長', cost: 120 },
       { id: 'wetland_bird', emoji: '🦩', name: '濕地公園護鳥者', cost: 140 },
       { id: 'sai_kung', emoji: '🏝️', name: '西貢地質探險家', cost: 160 },
-      // Tier 3: Science & Culture
       { id: 'space_museum', emoji: '🪐', name: '太空館探索家', cost: 185 },
       { id: 'science_star', emoji: '🔬', name: '科學館小博士', cost: 210 },
       { id: 'cantonese_opera', emoji: '🎭', name: '粵劇文化新星', cost: 240 },
       { id: 'dragon_boat', emoji: '🚣', name: '端午龍舟健兒', cost: 270 },
       { id: 'mid_autumn', emoji: '🏮', name: '中秋花燈大師', cost: 300 },
       { id: 'cheung_chau', emoji: '🥮', name: '長洲平安包獎', cost: 340 },
-      // Tier 4: Legendary Mastery
       { id: 'clock_tower', emoji: '🕰️', name: '尖沙咀鐘樓守衛', cost: 380 },
       { id: 'tsing_ma', emoji: '🌉', name: '青馬大橋工程師', cost: 430 },
       { id: 'lion_rock', emoji: '⛰️', name: '獅子山精神獎', cost: 480 },
       { id: 'victoria_night', emoji: '🌃', name: '維港璀璨之星', cost: 540 },
       { id: 'scholar_owl', emoji: '🦉', name: '香港全科小狀元', cost: 600 },
-      { id: 'grand_doctor', emoji: '👑', name: '智趣終極大博士', cost: 750 }
+      { id: 'grand_doctor', emoji: '👑', name: '智趣終極大博士', cost: 750 },
+      { id: 'tai_o', emoji: '🏘️', name: '大澳水鄉小畫家', cost: 820 },
+      { id: 'wong_tai_sin', emoji: '⛩️', name: '黃大仙祈福之星', cost: 900 },
+      { id: 'repulse_bay', emoji: '🏖️', name: '淺水灣陽光大使', cost: 980 },
+      { id: 'stanley_market', emoji: '🛍️', name: '赤柱海濱探索家', cost: 1060 },
+      { id: 'hk_museum_art', emoji: '🖼️', name: '藝術館小策展人', cost: 1150 },
+      { id: 'symphony_lights', emoji: '🎇', name: '幻彩詠香江達人', cost: 1250 },
+      { id: 'geo_park', emoji: '🪨', name: '地質公園小博士', cost: 1350 },
+      { id: 'kam_shan', emoji: '🐒', name: '金山郊野守護者', cost: 1450 },
+      { id: 'pineapple_bun', emoji: '🥐', name: '冰火菠蘿油之王', cost: 1560 },
+      { id: 'wonton_noodle', emoji: '🍜', name: '雲吞麵傳承大使', cost: 1680 },
+      { id: 'star_champion', emoji: '🌟', name: '全港摘星總冠軍', cost: 1800 },
+      { id: 'hk_legend', emoji: '🏆', name: '香港傳奇小博士', cost: 2000 }
     ];
-    const XP_PER_LEVEL = 250;
-    const MIN_ACCURACY_TO_LEVEL_UP = 0.7;
+    const XP_PER_LEVEL = 400;
+    const MIN_ACCURACY_TO_LEVEL_UP = 0.75;
 
     const BADGE_TIERS = [
       { tier: 0, key: 'locked', name: '未解鎖', short: '未解鎖', pillClass: 'bg-slate-100 text-slate-400 border-slate-200', borderClass: 'border-slate-200' },
@@ -1026,11 +1058,54 @@
       ]
     };
 
-    // Auto-expand offline QUESTION_BANK to guarantee at least 60 distinct questions per grade per subject (7 grades × 4 subjects × 60 = 1,680+)
+    // Extra offline bonus questions (20+ per subject) for longer non-AI play
+    (function appendExtraOfflineQuestions() {
+      const extraChinese = [
+        { grade: 'K3', topic: '禮貌與分享', prompt: '同學借了橡皮擦給你，還回來時應該說甚麼？', options: ['「唔使客氣！」', '「快啲走！」', '「唔借啦！」', '「好污糟！」'], answer: 0, explanation: '別人道謝時，回應「唔使客氣」很有禮貌。' },
+        { grade: 'P1', topic: '量詞辨析', prompt: '「桌面上放着（  ）故事書。」最適合填哪個量詞？', options: ['一本', '一條', '一棵', '一艘'], answer: 0, explanation: '書本常用「本」作量詞。' },
+        { grade: 'P2', topic: '同音字辨析', prompt: '「我們要（  ）護小動物。」括號內應填哪個字？', options: ['愛', '礙', '艾', '隘'], answer: 0, explanation: '「愛護」指關愛和保護。' },
+        { grade: 'P3', topic: '標點運用', prompt: '「哇！維港的煙花真美（  ）」應填哪個標點？', options: ['！', '？', '、', '：'], answer: 0, explanation: '表達強烈讚嘆時用感嘆號「！」。' },
+        { grade: 'P4', topic: '成語理解', prompt: '「一舉兩得」的意思是甚麼？', options: ['做一件事同時得到兩個好處', '一次過買兩件衣服', '跑得比別人快兩倍', '寫兩次功課'], answer: 0, explanation: '「一舉兩得」指一項行動收穫雙重效果。' },
+        { grade: 'P5', topic: '修辭辨析', prompt: '「書本是人類進步的階梯。」運用了哪種修辭？', options: ['暗喻', '誇張', '設問', '反問'], answer: 0, explanation: '以「是」把書本直接比作階梯，屬於暗喻。' },
+        { grade: 'P6', topic: '文言理解', prompt: '「學而不思則罔」中的「罔」意思是甚麼？', options: ['迷惑而無所得', '快樂', '跑得快', '睡覺'], answer: 0, explanation: '只讀書不思考就會感到迷惑而沒有收穫。' }
+      ];
+      const extraEnglish = [
+        { grade: 'K3', topic: 'School Items', prompt: 'We use a ____ to draw lines.', options: ['ruler', 'spoon', 'pillow', 'shoe'], answer: 0, explanation: 'A ruler is used to measure and draw straight lines.' },
+        { grade: 'P1', topic: 'Days of Week', prompt: 'The day after Monday is ____.', options: ['Tuesday', 'Sunday', 'Friday', 'March'], answer: 0, explanation: 'Monday is followed by Tuesday.' },
+        { grade: 'P2', topic: 'Possessives', prompt: 'This is ____ school bag. (I)', options: ['my', 'me', 'mine', 'I'], answer: 0, explanation: 'Use "my" before a noun like "school bag".' },
+        { grade: 'P3', topic: 'Adverbs', prompt: 'The turtle walks very ____.', options: ['slowly', 'slowness', 'slower', 'slowest'], answer: 0, explanation: 'Use the adverb "slowly" to describe how the turtle walks.' },
+        { grade: 'P4', topic: 'Modal Verbs', prompt: 'You ____ cross the road when the green man is on.', options: ['should', 'are', 'were', 'did'], answer: 0, explanation: '"Should" gives safe advice.' },
+        { grade: 'P5', topic: 'Future Tense', prompt: 'We ____ visit Ocean Park next Saturday.', options: ['will', 'did', 'were', 'are'], answer: 0, explanation: '"Next Saturday" refers to the future, so use "will".' },
+        { grade: 'P6', topic: 'Relative Pronouns', prompt: 'The MTR station ____ is near my home is very clean.', options: ['which', 'who', 'whom', 'whose'], answer: 0, explanation: 'Use "which" or "that" for places or things.' }
+      ];
+      const extraMath = [
+        { grade: 'K3', topic: '形狀辨識', prompt: '哪一種圖形有 3 條直邊和 3 個角？', options: ['三角形', '圓形', '長方形', '梯形'], answer: 0, explanation: '三角形有 3 條邊和 3 個角。' },
+        { grade: 'P1', topic: '時鐘認識', prompt: '分針指着 12，時針指着 3，現在是幾時？', options: ['3 時正', '12 時正', '6 時正', '9 時正'], answer: 0, explanation: '分針在 12 表示整點，時針在 3 即 3 時正。' },
+        { grade: 'P2', topic: '長度單位', prompt: '量度課室黑板的長度，最適合用哪個單位？', options: ['米（m）', '毫米（mm）', '克（g）', '毫升（mL）'], answer: 0, explanation: '黑板較長，用「米」作單位最合適。' },
+        { grade: 'P3', topic: '重量換算', prompt: '1 公斤等於多少克？', options: ['1000 克', '100 克', '10 克', '500 克'], answer: 0, explanation: '1 kg = 1000 g。' },
+        { grade: 'P4', topic: '角的大小', prompt: '直角是多少度？', options: ['90°', '45°', '180°', '60°'], answer: 0, explanation: '直角的度數是 90°。' },
+        { grade: 'P5', topic: '平均數', prompt: '3、6、9 的平均數是多少？', options: ['6', '9', '3', '18'], answer: 0, explanation: '(3 + 6 + 9) ÷ 3 = 6。' },
+        { grade: 'P6', topic: '圓的認識', prompt: '圓的直徑是半徑的多少倍？', options: ['2 倍', '1 倍', '3 倍', '4 倍'], answer: 0, explanation: '直徑 = 2 × 半徑。' }
+      ];
+      const extraGs = [
+        { grade: 'K3', topic: '四季認識', prompt: '香港通常哪一個季節最炎熱多雨？', options: ['夏季', '冬季', '春季', '秋季'], answer: 0, explanation: '香港夏季氣溫高且雨水較多。' },
+        { grade: 'P1', topic: '交通安全', prompt: '乘搭私家車時，坐在後座應該怎樣做？', options: ['扣好安全帶', '站起來探頭', '開窗扔垃圾', '拍打司機'], answer: 0, explanation: '扣好安全帶能保障乘車安全。' },
+        { grade: 'P2', topic: '消防安全', prompt: '遇到火警時，香港的緊急求助電話是幾號？', options: ['999', '123', '900', '101'], answer: 0, explanation: '香港報警、火警及救護服務熱線均為 999。' },
+        { grade: 'P3', topic: '節能減碳', prompt: '離開房間時關燈，主要目的是甚麼？', options: ['節約能源', '增加噪音', '令房間更熱', '加快電器老化'], answer: 0, explanation: '隨手關燈可減少電力消耗與碳排放。' },
+        { grade: 'P4', topic: '香港郊野', prompt: '以下哪一個是香港著名的行山徑？', options: ['麥理浩徑', '長城', '富士山', '泰晤士河'], answer: 0, explanation: '麥理浩徑全長 100 公里，橫跨新界多個郊野公園。' },
+        { grade: 'P5', topic: '感官與神經', prompt: '人體負責控制思考、記憶與動作的主要器官是甚麼？', options: ['大腦', '胃部', '指甲', '頭髮'], answer: 0, explanation: '大腦是神經系統的指揮中心。' },
+        { grade: 'P6', topic: '海洋保育', prompt: '減少使用即棄塑膠餐具，有助保護哪裏的生物？', options: ['海洋與河流生態', '沙漠駱駝', '高山雪豹', '太空衛星'], answer: 0, explanation: '減少塑膠垃圾可降低海洋生物誤食的風險。' }
+      ];
+      QUESTION_BANK.chinese.push(...extraChinese);
+      QUESTION_BANK.english.push(...extraEnglish);
+      QUESTION_BANK.math.push(...extraMath);
+      QUESTION_BANK.gs.push(...extraGs);
+    })();
+
+    // Auto-expand offline QUESTION_BANK to guarantee at least 60 distinct questions per grade per subject
     (function expandOfflineQuestionBankTo60PerLevel() {
       const TARGET_PER_GRADE = 60;
 
-      // Helper to keep options unique and shuffle deterministically
       function makeUniqueOpts(correct, distractors) {
         const pool = [correct, ...distractors.filter((d) => d !== correct)];
         const out = Array.from(new Set(pool));
@@ -1310,7 +1385,6 @@
           const sum = num + extra;
           return { grade, topic: '分數運算', prompt: `計算同分母分數：${num}/${den} + ${extra}/${den} = ?`, options: makeUniqueOpts(`${sum}/${den}`, [`${sum}/${den * 2}`, `${Math.max(1, sum - 1)}/${den}`, `${sum + 1}/${den}`]), answer: 0, explanation: `同分母分數相加，分母不變，分子相加：${num} + ${extra} = ${sum}，即 ${sum}/${den}。` };
         }
-        // P6
         const orig = 100 + (idx % 10) * 50;
         const pct = [10, 20, 25, 30, 40][idx % 5];
         const finalPrice = orig - (orig * pct) / 100;
@@ -1410,7 +1484,7 @@
       const firstProfile = createDefaultProfile('樂樂', 7, 'P2', 'panda');
 
       return {
-        onboardingCompleted: false,
+        onboardingCompleted: true,
         activeProfileId: firstProfile.id,
         profiles: [firstProfile],
         parent: {
@@ -1433,7 +1507,6 @@
     function getActiveAiConfig() {
       const p = appState.parent || {};
       const provider = p.aiProvider || BUILT_IN_AI_CONFIG.provider || 'openrouter';
-      // Strip all whitespace/newlines that often get copied with mobile/desktop keys
       const apiKey = (p.geminiApiKey || BUILT_IN_AI_CONFIG.apiKey || '').replace(/\s+/g, '').trim();
       const defaultModels = {
         openrouter: 'google/gemini-3-flash-preview',
@@ -1493,11 +1566,120 @@
     let selectedModalAvatar = 'panda';
     let parentUnlocked = false;
     let devModeUnlocked = false;
-    function saveLocalState() {
+    let currentStreak = 0;
+    let soundEffectsEnabled = true;
+    let audioCtxInstance = null;
+
+    function getAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioCtxInstance) {
+        audioCtxInstance = new AudioCtx();
+      }
+      if (audioCtxInstance.state === 'suspended') {
+        audioCtxInstance.resume().catch(() => {});
+      }
+      return audioCtxInstance;
+    }
+
+    function playTone(freq, duration, delay = 0, type = 'sine', gainPeak = 0.14) {
+      if (!soundEffectsEnabled) return;
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.03);
       } catch (err) {
-        // Ignore storage quota errors safely
+        // Ignore audio errors in restricted environments
+      }
+    }
+
+    function playSoundEffect(kind) {
+      if (!soundEffectsEnabled) return;
+      if (kind === 'correct') {
+        playTone(523.25, 0.14, 0, 'triangle', 0.15);
+        playTone(659.25, 0.14, 0.1, 'triangle', 0.15);
+        playTone(783.99, 0.25, 0.2, 'triangle', 0.16);
+      } else if (kind === 'wrong') {
+        playTone(300, 0.16, 0, 'sine', 0.12);
+        playTone(220, 0.24, 0.13, 'sine', 0.12);
+      } else if (kind === 'complete') {
+        playTone(523.25, 0.14, 0, 'triangle', 0.16);
+        playTone(659.25, 0.14, 0.12, 'triangle', 0.16);
+        playTone(783.99, 0.16, 0.24, 'triangle', 0.16);
+        playTone(1046.5, 0.4, 0.38, 'triangle', 0.18);
+      }
+    }
+
+    function toggleSoundEffects() {
+      soundEffectsEnabled = !soundEffectsEnabled;
+      const btn = document.getElementById('soundToggleBtn');
+      if (btn) {
+        btn.textContent = soundEffectsEnabled ? '🔊 音效開' : '🔇 音效關';
+      }
+      if (soundEffectsEnabled) {
+        playTone(660, 0.12, 0, 'triangle', 0.12);
+      }
+    }
+
+    function updateStreakBadge() {
+      const badge = document.getElementById('streakBadge');
+      if (!badge) return;
+      if (currentStreak >= 2) {
+        badge.classList.remove('hidden');
+        badge.textContent = `🔥 連勝 x${currentStreak}`;
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function getTopicIllustration(q) {
+      const sub = q?.subject || 'chinese';
+      const topic = q?.topic || '';
+      if (sub === 'english') {
+        return { emojis: '🔤🇬🇧💬', title: 'English Adventure Studio', subtitle: `Topic: ${topic} · Tap "🔊 朗讀題目" to hear British English` };
+      }
+      if (sub === 'math') {
+        return { emojis: '🔢🧮🪙', title: '香港數學解題工坊', subtitle: `課題：${topic} · 慢慢計算，驗算後再提交` };
+      }
+      if (sub === 'gs') {
+        return { emojis: '🌏🇭🇰🔬', title: '香港常識探索站', subtitle: `課題：${topic} · 連繫生活與科學小知識` };
+      }
+      return { emojis: '📖✨🏮', title: '香港語文小劇場', subtitle: `課題：${topic} · 細心聆聽粵語朗讀與字詞意思` };
+    }
+
+    function speakCurrentQuestion() {
+      const q = quizQuestions[currentQuestionIndex];
+      if (!q || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const isEng = q.subject === 'english';
+        const optionPrefix = isEng ? 'Options: ' : '選項：';
+        const spokenText = `${q.prompt} ${optionPrefix}${q.options.join(', ')}`;
+        const utter = new SpeechSynthesisUtterance(spokenText);
+        utter.lang = isEng ? 'en-GB' : 'zh-HK';
+        utter.rate = 0.95;
+        const btn = document.getElementById('readAloudBtn');
+        if (btn) btn.textContent = '🗣️ 朗讀中…';
+        utter.onend = () => {
+          if (btn) btn.textContent = '🔊 朗讀題目';
+        };
+        utter.onerror = () => {
+          if (btn) btn.textContent = '🔊 朗讀題目';
+        };
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        // Ignore speech errors
       }
     }
 
@@ -1544,7 +1726,6 @@
       return CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
     }
 
-    // Compute baseline grade index from age, and effective target grade index from level
     function getAgeBaselineGradeIndex(age) {
       const grade = AGE_TO_GRADE[age] || 'P2';
       return GRADE_ORDER.indexOf(grade);
@@ -1553,7 +1734,6 @@
     function getEffectiveGradeInfo(profile, subjectId = 'all') {
       const baseGradeIdx = GRADE_ORDER.indexOf(profile.grade);
       const subLevel = getSubjectLevelInfo(profile, subjectId).level;
-      // Every 2 levels above baseline pushes target grade higher (up to P6)
       const bonusGrades = Math.max(0, Math.floor((subLevel - (baseGradeIdx + 1)) / 2));
       const effectiveIdx = Math.min(GRADE_ORDER.length - 1, baseGradeIdx + bonusGrades);
       const effectiveGrade = GRADE_ORDER[effectiveIdx];
@@ -1577,7 +1757,7 @@
 
       if (!dbUrl) {
         badge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800';
-        badge.textContent = '☁️ 待填入內建 Firebase 網址';
+        badge.textContent = '☁️ 離線預覽模式';
         if (statusEl) {
           statusEl.textContent = '請於程式碼頂部填入 BUILT_IN_FIREBASE_URL';
           statusEl.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200';
@@ -1595,7 +1775,6 @@
       }
     }
 
-    // Writes ONLY the active profile to its own user key in the built-in shared pool
     async function syncActiveProfileToCloud(silent = true) {
       const dbUrl = getBuiltInFirebaseUrl();
       if (!dbUrl) {
@@ -1738,7 +1917,6 @@
       };
     }
 
-    // Dynamic procedural Hong Kong question generator so offline/fallback NEVER repeats
     function createProceduralQuestion(subjectId, targetGrade) {
       const actualSub = subjectId === 'all'
         ? ['chinese', 'english', 'math', 'gs'][randInt(0, 3)]
@@ -1815,7 +1993,6 @@
           };
         }
 
-        // P5 / P6 procedural percentage / discount
         const orig = randInt(2, 9) * 50;
         const disc = [10, 20, 25, 30][randInt(0, 3)];
         const finalPrice = orig - (orig * disc) / 100;
@@ -1953,7 +2130,6 @@
         };
       }
 
-      // General Studies procedural/varied fallback
       const gsItems = [
         {
           topic: '香港分區認識',
@@ -2019,7 +2195,6 @@
           explanation: '主動讓座給長者、孕婦及有需要人士是有公德心的表現。'
         }
       ];
-      // Add dynamic combinatoric HK General Studies questions so GS never runs out
       const districtPairs = [
         { place: '香港太空館', area: '九龍尖沙咀', wrong: ['香港島柴灣', '新界屯門', '大嶼山梅窩'] },
         { place: '香港濕地公園', area: '新界天水圍', wrong: ['香港島中環', '九龍紅磡', '香港島北角'] },
@@ -2055,8 +2230,6 @@
     function buildNonRepeatingFallbackBatch(subjectId, targetGrade, count, blockedPrompts) {
       const results = [];
       const poolSubjects = subjectId === 'all' ? ['chinese', 'english', 'math', 'gs'] : [subjectId];
-
-      // Gather unseen static questions matching grade +/- 1 first
       const targetIdx = GRADE_ORDER.indexOf(targetGrade);
       let staticPool = [];
       poolSubjects.forEach((sub) => {
@@ -2067,7 +2240,6 @@
         });
       });
 
-      // Sort by closeness to targetGrade, then shuffle within same distance
       staticPool.sort((a, b) => {
         const diffA = Math.abs(GRADE_ORDER.indexOf(a.grade) - targetIdx);
         const diffB = Math.abs(GRADE_ORDER.indexOf(b.grade) - targetIdx);
@@ -2086,7 +2258,6 @@
         blockedPrompts.add(item.prompt);
       }
 
-      // Fill remaining slots with procedural questions so every single one of the 20 questions is unique
       let safety = 0;
       while (results.length < count && safety < 200) {
         safety += 1;
@@ -2097,7 +2268,6 @@
         }
       }
 
-      // If user has exhausted all static + procedural prompts in a subject, allow fresh shuffled reuse to guarantee full 20 questions
       if (results.length < count) {
         const seenInThisBatch = new Set(results.map((r) => r.prompt));
         let recyclePool = [];
@@ -2127,7 +2297,6 @@
       return results.slice(0, count);
     }
 
-    // Universal AI text/JSON caller supporting Hong Kong VPN-free OpenRouter / DeepSeek / Custom Proxy + Gemini
     async function callConfiguredAI(systemPrompt, userQuery, expectJson = true) {
       const cfg = getActiveAiConfig();
       if (!cfg.apiKey) {
@@ -2201,12 +2370,16 @@
 
     let lastAiErrorReason = '';
 
-    // Batch-generate 20 distinct AI questions in a single fast call, falling back seamlessly if offline
     async function generateQuestionBatch(subjectId, profile, count = QUESTIONS_PER_ROUND) {
       const effectiveInfo = getEffectiveGradeInfo(profile, subjectId);
       const blockedPrompts = new Set(profile.seenPrompts || []);
       const sessionSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       lastAiErrorReason = '';
+
+      const cfg = getActiveAiConfig();
+      if (!cfg.apiKey) {
+        return buildNonRepeatingFallbackBatch(subjectId, effectiveInfo.grade, count, blockedPrompts);
+      }
 
       const subjectDescMap = {
         chinese: 'Hong Kong Primary Chinese (中文科, Traditional Chinese: vocabulary, radicals, idioms, punctuation, reading comprehension)',
@@ -2236,7 +2409,6 @@
         const rawText = await callConfiguredAI(systemPrompt, userQuery, true);
         if (!rawText) throw new Error('AI 回傳空白內容');
 
-        // Robustly extract outermost JSON object even if model wraps text around it
         const firstBrace = rawText.indexOf('{');
         const lastBrace = rawText.lastIndexOf('}');
         const jsonCandidate = firstBrace !== -1 && lastBrace > firstBrace
@@ -2315,8 +2487,13 @@
       currentQuestionIndex = 0;
       sessionScore = 0;
       sessionCorrect = 0;
+      currentStreak = 0;
+      updateStreakBadge();
       selectedOptionIndex = null;
       questionAnswered = false;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
 
       document.getElementById('subjectSelectionGrid').classList.add('hidden');
       document.getElementById('quizArena').classList.remove('hidden');
@@ -2362,6 +2539,16 @@
       document.getElementById('questionTopicTag').textContent = `課題：${q.topic} (${q.grade})`;
       document.getElementById('questionSubSubjectTag').textContent = `所屬科目：${SUBJECTS[q.subject]?.name || ''}`;
       document.getElementById('questionPrompt').textContent = q.prompt;
+
+      const scene = getTopicIllustration(q);
+      const sceneEmojis = document.getElementById('topicSceneEmojis');
+      const sceneTitle = document.getElementById('topicSceneTitle');
+      const sceneSub = document.getElementById('topicSceneSubtitle');
+      const readBtn = document.getElementById('readAloudBtn');
+      if (sceneEmojis) sceneEmojis.textContent = scene.emojis;
+      if (sceneTitle) sceneTitle.textContent = scene.title;
+      if (sceneSub) sceneSub.textContent = scene.subtitle;
+      if (readBtn) readBtn.textContent = '🔊 朗讀題目';
 
       const badge = document.getElementById('aiStatusBadge');
       if (q.isAI) {
@@ -2455,9 +2642,7 @@
       const q = quizQuestions[currentQuestionIndex];
       const profile = getActiveProfile();
       const isCorrect = selectedIdx === q.answer;
-      const prevLevel = profile.level;
 
-      // Record prompt in seenPrompts (keep latest 150) so future rounds never repeat
       if (!Array.isArray(profile.seenPrompts)) profile.seenPrompts = [];
       if (!profile.seenPrompts.includes(q.prompt)) {
         profile.seenPrompts.push(q.prompt);
@@ -2466,7 +2651,6 @@
         }
       }
 
-      // Update subject stats & all-subjects mode stats
       if (!profile.stats[q.subject]) profile.stats[q.subject] = { answered: 0, correct: 0 };
       profile.stats[q.subject].answered += 1;
       if (isCorrect) profile.stats[q.subject].correct += 1;
@@ -2476,7 +2660,6 @@
         if (isCorrect) profile.stats.all.correct += 1;
       }
 
-      // Update topic stats for weak-topic diagnosis
       const topicKey = `${SUBJECTS[q.subject].name}·${q.topic}`;
       if (!profile.topicStats[topicKey]) {
         profile.topicStats[topicKey] = { subject: q.subject, topic: q.topic, answered: 0, correct: 0 };
@@ -2487,19 +2670,22 @@
       let earnedStars = 0;
       const subKey = ['chinese', 'english', 'math', 'gs'].includes(q.subject) ? q.subject : 'chinese';
       const subProg = profile.subjectLevels[subKey];
-      const prevSubLevel = subProg.level;
 
       if (isCorrect) {
-        earnedStars = 1;
+        earnedStars = STARS_PER_CORRECT;
         sessionScore += earnedStars;
         sessionCorrect += 1;
+        currentStreak += 1;
         profile.stars += earnedStars;
-        subProg.xp += 10;
+        subProg.xp += XP_PER_CORRECT;
+        playSoundEffect('correct');
       } else {
-        subProg.xp = Math.max(0, subProg.xp - 4);
+        currentStreak = 0;
+        subProg.xp = Math.max(0, subProg.xp - XP_PENALTY_WRONG);
+        playSoundEffect('wrong');
       }
+      updateStreakBadge();
 
-      // Require both XP threshold AND >= 70% accuracy in that subject to level up
       const subStat = profile.stats[subKey] || { answered: 0, correct: 0 };
       const subAccuracy = subStat.answered > 0 ? subStat.correct / subStat.answered : 0;
       let leveledUp = false;
@@ -2508,11 +2694,9 @@
         subProg.level += 1;
         leveledUp = true;
       } else if (subProg.xp > XP_PER_LEVEL) {
-        // Hold XP at cap until accuracy reaches 70%
         subProg.xp = XP_PER_LEVEL;
       }
 
-      // Keep overall profile level as the average of the 4 core subjects
       const coreLevels = ['chinese', 'english', 'math', 'gs'].map((k) => profile.subjectLevels[k].level);
       profile.level = Math.max(1, Math.round(coreLevels.reduce((a, b) => a + b, 0) / coreLevels.length));
       profile.xp = Math.round(['chinese', 'english', 'math', 'gs'].reduce((sum, k) => sum + profile.subjectLevels[k].xp, 0) / 4);
@@ -2521,7 +2705,6 @@
       document.getElementById('quizGradeBadge').textContent =
         `出題程度：${effectiveAfter.grade}${effectiveAfter.exceedsAge ? '（超齡進階 🚀）' : ''}`;
 
-      // Highlight options
       const allOptionBtns = document.querySelectorAll('#optionsContainer button');
       allOptionBtns.forEach((b, idx) => {
         b.disabled = true;
@@ -2541,7 +2724,7 @@
         fbBox.className = 'rounded-2xl p-4 sm:p-5 border border-emerald-200 bg-emerald-50/90 space-y-3';
         document.getElementById('feedbackIcon').textContent = '🎉';
         document.getElementById('feedbackTitle').className = 'font-black text-base text-emerald-800';
-        document.getElementById('feedbackTitle').textContent = `答對了！獲得 +${earnedStars} ⭐`;
+        document.getElementById('feedbackTitle').textContent = `答對了！獲得 +${earnedStars} ⭐ 及 +${XP_PER_CORRECT} XP`;
       } else {
         fbBox.className = 'rounded-2xl p-4 sm:p-5 border border-rose-200 bg-rose-50/90 space-y-3';
         document.getElementById('feedbackIcon').textContent = '💪';
@@ -2583,11 +2766,12 @@
     async function showQuizSummary() {
       const profile = getActiveProfile();
       const total = quizQuestions.length;
-      const bonus = sessionCorrect === total ? 5 : sessionCorrect >= 16 ? 2 : 0;
+      const bonus = sessionCorrect === total ? 2 : sessionCorrect >= 6 ? 1 : 0;
       if (bonus > 0) {
         profile.stars += bonus;
         sessionScore += bonus;
       }
+      playSoundEffect('complete');
 
       document.getElementById('questionContentState').classList.add('hidden');
       document.getElementById('feedbackBox').classList.add('hidden');
@@ -2605,11 +2789,15 @@
       saveLocalState();
       renderAllViews();
 
-      // Auto-sync active profile to built-in Firebase Realtime Database
       await syncActiveProfileToCloud(true);
     }
 
     function exitQuizToMenu() {
+      currentStreak = 0;
+      updateStreakBadge();
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
       document.getElementById('quizArena').classList.add('hidden');
       document.getElementById('subjectSelectionGrid').classList.remove('hidden');
       renderHome();
@@ -2661,8 +2849,6 @@
     // =========================================================================
     // 8. RENDERING VIEWS (HEADER, HOME, PROGRESS, REWARDS, COMMUNITY)
     // =========================================================================
-    // 7. RENDERING VIEWS (HEADER, HOME, PROGRESS, REWARDS, COMMUNITY)
-    // =========================================================================
     function switchTab(tabName) {
       ['home', 'progress', 'rewards', 'community'].forEach((t) => {
         const view = document.getElementById(`view-${t}`);
@@ -2707,6 +2893,8 @@
       const char = getCharacterById(profile.avatar);
       const effectiveInfo = getEffectiveGradeInfo(profile);
       const equippedObj = STICKERS.find((s) => s.id === (profile.equippedSticker || profile.unlockedStickers?.[0]));
+      // FIX 1: Compute overall XP percentage using XP_PER_LEVEL (250)
+      const overallXpPct = Math.min(100, Math.round((profile.xp / XP_PER_LEVEL) * 100));
 
       const banner = document.getElementById('learnerStatusBanner');
       banner.innerHTML = `
@@ -2720,7 +2908,7 @@
               <span class="font-black text-slate-800 text-base sm:text-lg">你好，${escapeHtml(profile.name)}！</span>
               ${equippedObj ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">${equippedObj.emoji} ${escapeHtml(equippedObj.name)}</span>` : ''}
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">${profile.age} 歲 · 原就讀 ${profile.grade}</span>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Lv.${profile.level}（經驗 ${profile.xp}/100）</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Lv.${profile.level}（經驗 ${profile.xp}/${XP_PER_LEVEL}）</span>
               ${
                 effectiveInfo.exceedsAge
                   ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-gradient-to-r from-purple-600 to-pink-500 text-white">🚀 超齡進階：現以 ${effectiveInfo.grade} 難度出題！</span>`
@@ -2731,7 +2919,7 @@
               ${
                 effectiveInfo.exceedsAge
                   ? '你的學習等級已超越同齡基準，AI 會自動提供更高年級的挑戰題目！'
-                  : '每答對一題加 5 ⭐ 及 35 XP，等級提升後可解鎖更高年級的進階題目！'
+                  : `每答對一題加 ${STARS_PER_CORRECT} ⭐ 及 ${XP_PER_CORRECT} XP（每 ${XP_PER_LEVEL} XP 升級），等級提升後可解鎖更高年級的進階題目！`
               }
             </p>
           </div>
@@ -2739,10 +2927,10 @@
         <div class="w-full md:w-48 shrink-0">
           <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
             <span>升級進度</span>
-            <span>${profile.xp}%</span>
+            <span>${overallXpPct}%</span>
           </div>
           <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-            <div class="h-full bg-indigo-600 rounded-full transition-all" style="width:${profile.xp}%"></div>
+            <div class="h-full bg-indigo-600 rounded-full transition-all" style="width:${overallXpPct}%"></div>
           </div>
         </div>
       `;
@@ -2809,7 +2997,6 @@
       document.getElementById('statAccuracy').textContent = `${overallAcc}%`;
       document.getElementById('statLevel').textContent = `Lv.${profile.level}`;
 
-      // Find weakest subject among core 4 (only flag subjects below 90%, otherwise suggest unattempted subjects)
       let weakestName = '暫無資料';
       let lowestAcc = 90;
       const unattemptedSubs = [];
@@ -2832,7 +3019,6 @@
       }
       document.getElementById('statWeakest').textContent = weakestName;
 
-      // Subject mastery bars
       const masteryList = document.getElementById('subjectMasteryList');
       masteryList.innerHTML = '';
       Object.values(SUBJECTS).forEach((sub) => {
@@ -2852,7 +3038,6 @@
         masteryList.appendChild(row);
       });
 
-      // Weak topics (only show topics with accuracy < 80%)
       const weakTopicsEl = document.getElementById('weakTopicsList');
       const allAttemptedTopics = Object.values(profile.topicStats || {})
         .filter((t) => t.answered > 0)
@@ -2875,7 +3060,6 @@
         `).join('');
       }
 
-      // Improvement tips (prioritize weak subjects, or unattempted subjects if current ones are mastered)
       const tipsEl = document.getElementById('improvementTipsList');
       const unattemptedSubIds = ['chinese', 'english', 'math', 'gs'].filter(
         (k) => (profile.stats[k]?.answered || 0) === 0
@@ -2932,10 +3116,11 @@
       }
     }
 
+    // FIX 2: Interpolate QUESTIONS_PER_ROUND (20) dynamically
     function buildLocalStudyAdvice(profile, effectiveInfo) {
       return [
         `1. 程度定位：${profile.name} 目前 Lv.${profile.level}，正以 ${effectiveInfo.grade} 課程難度挑戰${effectiveInfo.exceedsAge ? '（已超越同齡基準，表現出色！）' : '。'}`,
-        '2. 每日短時練習：建議每次專心完成 1 回合（5 題），答錯後細看題目解析，明白原因比盲目刷題更重要。',
+        `2. 每日短時練習：建議每次專心完成 1 回合（${QUESTIONS_PER_ROUND} 題），答錯後細看題目解析，明白原因比盲目刷題更重要。`,
         '3. 結合香港生活：在日常逛街、搭港鐵或看天氣報告時多觀察與提問，中英數常自然融會貫通！'
       ].join('\n');
     }
@@ -3056,7 +3241,6 @@
       const listEl = document.getElementById('communityLeaderboardList');
       const myBadgesCard = document.getElementById('myProgressBadgesCard');
 
-      // Render current learner's 5-tier progress badges overview so everyone sees what to unlock next
       if (myBadgesCard) {
         const me = getActiveProfile();
         const evaluated = evaluateProgressBadges(me);
@@ -3096,7 +3280,7 @@
 
       if (!getBuiltInFirebaseUrl()) {
         notice.className = 'rounded-2xl p-3.5 text-xs sm:text-sm bg-amber-50 border border-amber-200 text-amber-900';
-        notice.innerHTML = '尚未在 HTML 程式碼內設定 <strong>BUILT_IN_FIREBASE_URL</strong>。請在檔案第 303 行貼上你的 Firebase Realtime Database 網址即可與全體使用者共用學習榜！';
+        notice.innerHTML = '目前處於<strong>離線預覽模式</strong>，尚未設定 <strong>BUILT_IN_FIREBASE_URL</strong>。完成後在程式碼頂部填入你的 Firebase Realtime Database 網址，即可與全體使用者共用學習榜！';
         listEl.innerHTML = '';
         return;
       }
@@ -3178,7 +3362,7 @@
     }
 
     // =========================================================================
-    // 8. PROFILE MODAL & PARENT/CLOUD MODAL HANDLERS
+    // 9. PROFILE MODAL & PARENT/CLOUD MODAL HANDLERS
     // =========================================================================
     function openProfileModal(createNew = false, forceOnboarding = false) {
       isOnboardingMode = forceOnboarding;
@@ -3251,6 +3435,7 @@
       });
     }
 
+    // FIX 3: Also raise subjectLevels[sub].level when editing a profile to a higher grade
     async function saveProfileFromModal() {
       const nameVal = document.getElementById('profileNameInput').value.trim();
       const ageVal = Number(document.getElementById('profileAgeSelect').value);
@@ -3268,13 +3453,23 @@
         if (p) {
           const prevBaseIdx = GRADE_ORDER.indexOf(p.grade);
           const newBaseIdx = GRADE_ORDER.indexOf(gradeVal);
+          const minTargetLevel = Math.max(1, newBaseIdx + 1);
           p.name = nameVal;
           p.age = ageVal;
           p.grade = gradeVal;
           p.avatar = selectedModalAvatar;
-          // Ensure level is at least aligned with newly selected grade
-          if (newBaseIdx > prevBaseIdx && p.level < newBaseIdx + 1) {
-            p.level = newBaseIdx + 1;
+          if (newBaseIdx > prevBaseIdx) {
+            if (!p.subjectLevels) p.subjectLevels = {};
+            ['chinese', 'english', 'math', 'gs'].forEach((sub) => {
+              if (!p.subjectLevels[sub]) {
+                p.subjectLevels[sub] = { level: minTargetLevel, xp: 0 };
+              } else if (p.subjectLevels[sub].level < minTargetLevel) {
+                p.subjectLevels[sub].level = minTargetLevel;
+              }
+            });
+            if (p.level < minTargetLevel) {
+              p.level = minTargetLevel;
+            }
           }
           p.updatedAt = Date.now();
         }
@@ -3631,13 +3826,7 @@
       checkAndRolloverDay();
       renderAllViews();
       startTimerTick();
-
-      if (!appState.onboardingCompleted) {
-        // First-time visitor on this device: require setting name, age/grade & avatar before accessing content
-        openProfileModal(false, true);
-      } else {
-        await syncActiveProfileToCloud(true);
-      }
+      await syncActiveProfileToCloud(true);
     });
   </script>
 </body>
